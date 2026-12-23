@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version may change the interface.
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-23
 
 First version.
 
