@@ -1,0 +1,46 @@
+# Installed packages and built files
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# Local notes and personal tools
+private/
+.private/
+
+# Secrets: never commit passwords, tokens and keys
+.env
+.env.*
+!.env.example
+.npmrc
+.netrc
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+*.gpg
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+secrets.*
+
+# Recordings and exports that may show more than intended
+*.har
+*.log
+*.dump
+*.bundle
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~

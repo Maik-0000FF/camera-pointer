@@ -1,0 +1,510 @@
+// SPDX-FileCopyrightText: 2026 Maik-0000FF
+// SPDX-License-Identifier: MIT
+
+// Parts that talk to the browser, with stand-ins for it
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { createPointer } from '../src/index.js';
+import { Camera } from '../src/camera/camera.js';
+import { fixExposure, restoreExposure } from '../src/camera/exposure.js';
+import { CAMERA, LENS } from '../src/config.js';
+import { FORBIDDEN } from '../eslint.config.js';
+import { drawMarks } from '../src/draw.js';
+import { Motion } from '../src/motion.js';
+
+function track({ modes = ['manual', 'continuous'], range = { min: 3, max: 2047, step: 1 }, obeys = true, throws = false } = {}) {
+  const now = { exposureMode: 'continuous', exposureTime: 300 };
+  return {
+    getCapabilities: () => ({ exposureMode: modes, exposureTime: range }),
+    getSettings: () => now,
+    applyConstraints: async ({ advanced: [c] }) => {
+      if (throws) throw new Error('refused');
+      if (obeys) Object.assign(now, c);
+    },
+  };
+}
+// Row by row after the table in src/camera/exposure.js
+for (const [name, given, expected] of [
+  ['browser without capabilities', {}, { result: 'unsupported' }],
+  ['no manual mode', track({ modes: ['continuous'] }), { result: 'unsupported' }],
+  ['no exposure time', track({ range: null }), { result: 'unsupported' }],
+  ['applied', track(), { result: 'fixed', ms: 8 }],
+  ['shortest time of the camera is longer', track({ range: { min: 100, max: 2047, step: 1 } }), { result: 'fixed', ms: 10 }],
+  ['ignored', track({ obeys: false }), { result: 'refused' }],
+  ['rejected', track({ throws: true }), { result: 'refused' }],
+])
+  test(`exposure: ${name}`, async () => assert.deepEqual(await fixExposure(given, 8), expected));
+
+test('exposure: when the time is refused the camera gets its automatic mode back', async () => {
+  for (const reaction of ['rejects', 'ignores']) {
+    const now = { exposureMode: 'continuous', exposureTime: 300 },
+      t = {
+        ...track(),
+        getSettings: () => now,
+        applyConstraints: async ({ advanced: [c] }) => {
+          if (c.exposureTime && reaction === 'rejects') throw new Error('refused');
+          now.exposureMode = c.exposureMode;
+        },
+      };
+    assert.deepEqual(await fixExposure(t, 8), { result: 'refused' });
+    assert.equal(now.exposureMode, 'continuous', reaction);
+  }
+});
+test('options are checked', () => {
+  const canvas = { getContext: () => ({}) },
+    make = (screen, camera) => () => createPointer({ canvas, screen, camera });
+  assert.throws(() => createPointer(), TypeError);
+  assert.throws(() => createPointer({ canvas: {}, screen: { inch: 27 } }), TypeError);
+  assert.throws(() => createPointer({ canvas: { getContext: () => null }, screen: { inch: 27 } }), /2D context/);
+  for (const none of [{ screen: null }, { screen: { inch: 27, curve: 300 } }])
+    assert.throws(() => createPointer({ canvas, ...none }), RangeError);
+  assert.equal(createPointer({ canvas, screen: { inch: 27 }, camera: null, smoothing: null }).smoothing, 0.6);
+  assert.throws(() => (LENS.minFrames = 1), TypeError);
+  for (const bad of [
+    make(),
+    make({ inch: 0 }),
+    make({ inch: '27' }),
+    make({ inch: 27, curve: -1 }),
+    make({ inch: 27 }, { fov: 10 }),
+    make({ inch: 27 }, { k1: 1 }),
+    make({ inch: 27 }, { exposureMs: NaN }),
+    make({ inch: 27 }, { exposureMs: 0 }),
+    make({ inch: 27 }, { exposure: 'manual' }),
+    make({ inch: 27 }, { center: { x: 0.5 } }),
+  ])
+    assert.throws(bad, RangeError);
+  for (const good of [
+    make({ inch: 27 }),
+    make({ inch: 27, curve: 1500 }),
+    make({ inch: 27, curve: null }, { fov: 78, k1: -0.02, exposure: 'fixed', center: { x: 0.52, y: 0.5, roll: 0.1 } }),
+  ])
+    assert.equal(good().state, 'off');
+  assert.equal(make({ inch: 27 })().position(), null);
+  // Only an exposure the camera controls needs a bright background
+  assert.match(make({ inch: 27 })().background, /^rgb/);
+  assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().background, null);
+  const p = createPointer({ canvas, screen: { inch: 27 }, smoothing: 0.2 });
+  p.smoothing = 1;
+  assert.equal(p.smoothing, 1);
+  assert.throws(() => (p.smoothing = 1.1), RangeError);
+  assert.throws(() => createPointer({ canvas, screen: { inch: 27 }, smoothing: -1 }), RangeError);
+  assert.deepEqual(make({ inch: 27 }, { center: { x: 0.52, y: 0.5, roll: 0.1 } })().center, { x: 0.52, y: 0.5, roll: 0.1 });
+  for (const event of ['click', 'constructor']) assert.throws(() => make({ inch: 27 })().on(event, () => {}), RangeError);
+  assert.throws(() => make({ inch: 27 })().on('state'), TypeError);
+  for (const bad of [{ fov: '69' }, { k1: '0.1' }, { deviceId: '' }, { deviceId: 5 }]) assert.throws(make({ inch: 27 }, bad), RangeError);
+  assert.equal(make({ inch: 27 }, { deviceId: 'abc' })().state, 'off');
+});
+
+/* Stand-in for a page with a camera. Every step waits until the test calls go(step), so that stop() can come in between */
+const STEPS = ['permission', 'exposure', 'play'];
+function page(t) {
+  const waiting = [],
+    streams = [],
+    videos = new Set(),
+    step = name => new Promise((resolve, reject) => waiting.push({ name, resolve, reject })),
+    settle = () => new Promise(r => setImmediate(r));
+  const makeStream = () => {
+    const camera = Object.assign(new EventTarget(), {
+      live: true,
+      stop: () => (camera.live = false),
+      getCapabilities: () => ({ exposureMode: ['manual'], exposureTime: { min: 1, max: 1000 } }),
+      getSettings: () => ({}),
+      // The exposure needs two settings, only the first one waits
+      applyConstraints: ({ advanced: [c] }) => (c.exposureTime ? Promise.resolve() : step('exposure')),
+    });
+    streams.push(camera);
+    return { getTracks: () => [camera], getVideoTracks: () => [camera] };
+  };
+  const makeVideo = () => {
+    const v = { style: {}, play: () => step('play'), remove: () => videos.delete(v), requestVideoFrameCallback() {} };
+    return v;
+  };
+  const globals = {
+    navigator: { mediaDevices: { getUserMedia: () => step('permission').then(makeStream) } },
+    document: { createElement: makeVideo, body: { append: v => videos.add(v) } },
+    Worker: class {
+      terminate() {}
+    },
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+  }
+  return {
+    streams,
+    // Lets a waiting step finish, or fail with an error
+    async go(name, error, which = 0) {
+      await settle();
+      const found = waiting.filter(w => w.name === name)[which];
+      assert.ok(found, `nothing waits for ${name}`);
+      waiting.splice(waiting.indexOf(found), 1);
+      if (error) found.reject(error);
+      else found.resolve();
+      await settle();
+    },
+    // Cameras still on and videos still in the page
+    get left() {
+      return { cameras: streams.filter(s => s.live).length, videos: videos.size };
+    },
+  };
+}
+const NOTHING = { cameras: 0, videos: 0 };
+
+// Row by row after the table in src/camera/camera.js
+for (const [i, name] of STEPS.entries())
+  for (const error of [null, new Error('too late')])
+    test(`camera: stopped while waiting for ${name}${error ? ', which then fails' : ''}`, async t => {
+      const p = page(t),
+        c = new Camera(),
+        started = c.start(() => {});
+      for (const s of STEPS.slice(0, i)) await p.go(s);
+      c.stop();
+      await Promise.all([started, p.go(name, error)]);
+      assert.deepEqual(p.left, NOTHING);
+      assert.deepEqual([c.video, c.stream], [null, null]);
+    });
+for (const name of ['permission', 'play'])
+  test(`camera: a start that fails at ${name} rejects and leaves nothing behind`, async t => {
+    const p = page(t),
+      refused = assert.rejects(
+        new Camera().start(() => {}),
+        /broken/,
+      );
+    for (const s of STEPS.slice(0, STEPS.indexOf(name))) await p.go(s);
+    await Promise.all([refused, p.go(name, new Error('broken'))]);
+    assert.deepEqual(p.left, NOTHING);
+  });
+test('camera: a stopped start does not disturb the next one', async t => {
+  const p = page(t),
+    c = new Camera({ exposureMs: 0 }),
+    first = c.start(() => {});
+  c.stop();
+  const second = c.start(() => {});
+  // The permission of the second start comes first
+  await p.go('permission', null, 1);
+  await p.go('permission');
+  await p.go('play');
+  await Promise.all([first, second]);
+  assert.deepEqual(
+    p.streams.map(s => s.live),
+    [true, false],
+  );
+  c.stop();
+  assert.deepEqual(p.left, NOTHING);
+});
+for (const error of [null, new Error('broken')])
+  test(`pointer: a second start waits for the first one${error ? ' and fails with it' : ''}`, async t => {
+    const p = page(t),
+      pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
+      done = [],
+      calls = [1, 2].map(n =>
+        pointer.start().then(
+          () => done.push(`${n} ok`),
+          e => done.push(`${n} ${e.message}`),
+        ),
+      );
+    for (const s of STEPS.slice(0, -1)) await p.go(s);
+    assert.deepEqual(done, []);
+    await p.go('play', error);
+    await Promise.all(calls);
+    assert.deepEqual(done.sort(), error ? ['1 broken', '2 broken'] : ['1 ok', '2 ok']);
+    assert.equal(p.streams.length, 1);
+    // Running: nothing changes. Failed: the next start is a new one
+    const third = pointer.start();
+    if (error) for (const s of STEPS) await p.go(s);
+    await third;
+    assert.equal(p.streams.length, error ? 2 : 1);
+    pointer.stop();
+    assert.deepEqual(p.left, NOTHING);
+  });
+const running = () => createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } });
+test('pointer: stopped by a listener that hears of the start, the camera stays off', async t => {
+  const p = page(t),
+    pointer = running();
+  pointer.on('state', s => s === 'starting' && pointer.stop());
+  await pointer.start();
+  assert.equal(pointer.state, 'off');
+  assert.equal(p.streams.length, 0);
+});
+test('pointer: a listener that throws is reported and does not stop the start', async t => {
+  const p = page(t),
+    reported = [],
+    seen = [];
+  globalThis.reportError = e => reported.push(e.message);
+  t.after(() => delete globalThis.reportError);
+  const pointer = running();
+  pointer.on('state', () => {
+    throw new Error('bug of the page');
+  });
+  pointer.on('state', s => seen.push(s));
+  const started = pointer.start();
+  for (const s of STEPS) await p.go(s);
+  await started;
+  assert.deepEqual([reported, seen, p.left], [['bug of the page'], ['starting'], { cameras: 1, videos: 1 }]);
+  pointer.stop();
+  assert.deepEqual(p.left, NOTHING);
+});
+test('pointer: all listeners see the same order, a start inside of a listener shares the running one', async t => {
+  const p = page(t),
+    pointer = running(),
+    seen = [];
+  let inner = null;
+  pointer.on('state', s => {
+    if (s === 'starting') inner ??= pointer.start();
+    if (s === 'starting' && seen.length === 0) seen.push('first');
+  });
+  pointer.on('state', s => {
+    if (s === 'starting') pointer.stop();
+  });
+  pointer.on('state', s => seen.push(s));
+  const outer = pointer.start();
+  assert.equal(inner, outer);
+  await outer;
+  assert.deepEqual(seen, ['first', 'starting', 'off']);
+  assert.equal(p.streams.length, 0);
+});
+test('pointer: a start after stop() does not share the stopped one', async t => {
+  const p = page(t),
+    pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
+    first = pointer.start();
+  pointer.stop();
+  const second = pointer.start();
+  assert.notEqual(first, second);
+  await p.go('permission');
+  await first;
+  // The end of the first one must not hide that the second one still waits
+  assert.equal(pointer.start(), second);
+  for (const s of STEPS) await p.go(s);
+  await second;
+  assert.deepEqual(p.left, { cameras: 1, videos: 1 });
+  pointer.stop();
+});
+/* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
+   Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running */
+function settingsPage(t, { mode = 'continuous', time = 300, hangs = false } = {}) {
+  const p = page(t),
+    now = { exposureMode: mode, exposureTime: time },
+    { getUserMedia } = navigator.mediaDevices;
+  let fixed = false;
+  navigator.mediaDevices.getUserMedia = async () => {
+    const stream = await getUserMedia(),
+      [camera] = stream.getVideoTracks();
+    camera.getSettings = () => ({ ...now });
+    camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min: 3, max: 2047 } });
+    camera.applyConstraints = async ({ advanced: [c] }) => {
+      if (hangs && fixed) return new Promise(() => {});
+      if (!camera.live) throw new Error('camera is off');
+      Object.assign(now, c);
+      fixed ||= c.exposureTime === 80;
+    };
+    return stream;
+  };
+  return { p, now, wait: ms => new Promise(r => setTimeout(r, ms)) };
+}
+for (const [name, given, expected] of [
+  ['automatic', {}, { exposureMode: 'continuous' }],
+  ['manual with a time of its own', { mode: 'manual', time: 250 }, { exposureMode: 'manual', exposureTime: 250 }],
+  ['left behind by a closed page', { mode: 'manual', time: 79 }, { exposureMode: 'continuous' }],
+])
+  test(`exposure: set back after stop(), before it was ${name}`, async t => {
+    const { p, now, wait } = settingsPage(t, given),
+      pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
+      started = pointer.start();
+    for (const s of ['permission', 'play']) await p.go(s);
+    await started;
+    assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
+    pointer.stop();
+    await wait(10);
+    for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
+    assert.deepEqual(p.left, NOTHING);
+  });
+test('exposure: a camera that does not answer is turned off all the same', async t => {
+  const { p, wait } = settingsPage(t, { hangs: true }),
+    pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
+    started = pointer.start();
+  for (const s of ['permission', 'play']) await p.go(s);
+  await started;
+  pointer.stop();
+  await wait(CAMERA.restoreMs + 50);
+  assert.deepEqual(p.left, NOTHING);
+});
+test('exposure: stopped between the two settings, the second one is left out', async () => {
+  const now = { exposureMode: 'continuous', exposureTime: 300 };
+  let wanted = true;
+  const t = {
+    ...track(),
+    getSettings: () => ({ ...now }),
+    applyConstraints: async ({ advanced: [c] }) => {
+      Object.assign(now, c);
+      wanted = false;
+    },
+  };
+  assert.deepEqual(await fixExposure(t, 8, () => wanted), { result: 'refused' });
+  assert.deepEqual(now, { exposureMode: 'manual', exposureTime: 300 });
+  await restoreExposure(t, { exposureMode: 'continuous', exposureTime: 300 });
+  assert.equal(now.exposureMode, 'continuous');
+});
+for (const [when, steps] of [
+  ['while it runs', STEPS],
+  ['while it starts', STEPS.slice(0, -1)],
+])
+  test(`pointer: camera unplugged ${when}`, async t => {
+    const p = page(t),
+      seen = [],
+      pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } });
+    pointer.on('state', s => seen.push(s));
+    pointer.on('ended', () => seen.push('ended'));
+    const started = pointer.start();
+    for (const s of steps) await p.go(s);
+    p.streams[0].dispatchEvent(new Event('ended'));
+    if (!steps.includes('play')) await p.go('play', new Error('aborted'));
+    await started;
+    assert.deepEqual(seen, ['starting', 'off', 'ended']);
+    assert.deepEqual(p.left, NOTHING);
+    // The next start works again
+    const again = pointer.start();
+    for (const s of STEPS) await p.go(s);
+    await again;
+    assert.deepEqual(p.left, { cameras: 1, videos: 1 });
+    pointer.stop();
+    assert.deepEqual(p.left, NOTHING);
+  });
+
+test('marks are drawn without the filter and the shadow of the page', () => {
+  const kept = { filter: 'blur(4px)', shadowColor: 'red' },
+    seen = new Set(),
+    ctx = {
+      ...kept,
+      canvas: { width: 1600, height: 900 },
+      save() {},
+      restore() {},
+      setTransform() {},
+      fillRect() {
+        seen.add([this.filter, this.shadowColor].join());
+      },
+    };
+  drawMarks(ctx, 1600, 900);
+  assert.deepEqual([...seen], ['none,transparent']);
+});
+test('pointer: length of a pixel, in fullscreen from the page at any zoom', t => {
+  const set = (name, value) => {
+      const before = Object.getOwnPropertyDescriptor(globalThis, name);
+      Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+      t.after(() => (before ? Object.defineProperty(globalThis, name, before) : delete globalThis[name]));
+    },
+    query = { matches: false };
+  set('screen', { width: 1920, height: 1080 });
+  set('innerWidth', 1536); // 125% zoom
+  set('innerHeight', 864);
+  set('matchMedia', () => query);
+  const pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
+    normal = pointer.mmPerPixel;
+  query.matches = true;
+  assert.ok(Math.abs(pointer.mmPerPixel / normal - 1.25) < 1e-9);
+});
+test('pointer: frozen camera and stop() during a calibration', async t => {
+  const p = page(t),
+    seen = [];
+  let next = null;
+  const { createElement } = globalThis.document;
+  const picture = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+  globalThis.Worker.prototype.postMessage = () => {};
+  globalThis.document.createElement = tag =>
+    tag === 'canvas'
+      ? {
+          getContext() {
+            return { ...picture, canvas: this };
+          },
+        }
+      : Object.assign(createElement(), { requestVideoFrameCallback: f => (next = f) });
+  const pointer = createPointer({ canvas: { getContext: () => ({}), clientWidth: 1600, clientHeight: 900 }, screen: { inch: 27 } });
+  Object.defineProperty(globalThis, 'screen', { value: { width: 1600, height: 900 }, configurable: true });
+  t.after(() => delete globalThis.screen);
+  pointer.on('state', s => seen.push(s));
+  pointer.on('calibration', e => seen.push('calibration ' + e.result));
+  const started = pointer.start();
+  for (const s of STEPS) await p.go(s);
+  await started;
+  next();
+  await new Promise(r => setTimeout(r, CAMERA.silentMs + 50));
+  assert.deepEqual([seen, pointer.setCenter()], [['starting', 'none'], false]);
+  pointer.calibrate();
+  pointer.stop();
+  assert.deepEqual(seen, ['starting', 'none', 'calibration stopped', 'off']);
+});
+test('camera: a page without access to cameras gets a clear error', async () => {
+  await assert.rejects(
+    new Camera().start(() => {}),
+    { name: 'NotSupportedError' },
+  );
+});
+
+test('motion: rests at a resting value, disappears after a loss', () => {
+  const m = new Motion();
+  assert.equal(m.at(0), null);
+  for (let t = 0; t <= 1000; t += 33) m.push([100, -50], t);
+  const p = m.at(1000);
+  assert.ok(Math.abs(p[0] - 100) < 0.01 && Math.abs(p[1] + 50) < 0.01);
+  assert.equal(m.at(1500), null);
+});
+
+// An image with every second repaint, a movement of 500 mm/s with an abrupt stop. Returns the largest errors in mm
+function follow(amount) {
+  const m = new Motion(amount),
+    speed = 0.5, // mm/ms
+    stop = 990,
+    paint = 16.5,
+    truth = t => Math.min(t, stop) * speed,
+    seen = { moving: 0, settled: 0, step: 0 };
+  let before = null;
+  for (let i = 0; i * paint <= 1700; i++) {
+    const t = i * paint;
+    if (i % 2 === 0) m.push([truth(t)], t);
+    const p = m.at(t)[0],
+      off = Math.abs(p - truth(t));
+    if (t > 600 && t < stop) {
+      seen.moving = Math.max(seen.moving, off);
+      seen.step = Math.max(seen.step, Math.abs(p - before - speed * paint));
+    }
+    if (t > stop + 400) seen.settled = Math.max(seen.settled, off);
+    before = p;
+  }
+  return seen;
+}
+for (const amount of [0, 0.6, 1])
+  test(`motion: smoothing ${amount} keeps up, moves evenly and comes to rest`, () => {
+    const { moving, settled, step } = follow(amount);
+    assert.ok(moving < 20, `${moving.toFixed(1)} mm while moving`);
+    assert.ok(step < 1, `${step.toFixed(2)} mm uneven step`);
+    assert.ok(settled < 0.5, `${settled.toFixed(2)} mm after the stop`);
+  });
+test('motion: more smoothing passes on less of the noise', () => {
+  const shake = amount => {
+    const m = new Motion(amount);
+    let sum = 0,
+      before = null;
+    for (let i = 0; i < 200; i++) {
+      if (i % 2 === 0) m.push([i % 4 ? 0.5 : -0.5], i * 16.5);
+      const p = m.at(i * 16.5)[0];
+      if (i > 50) sum += Math.abs(p - before);
+      before = p;
+    }
+    return sum;
+  };
+  assert.ok(shake(0) > 1.5 * shake(0.6) && shake(0.6) > 1.2 * shake(1), [0, 0.6, 1].map(shake).join(' '));
+});
+
+test('nothing is stored and nothing is sent', () => {
+  const root = new URL('../', import.meta.url),
+    files = ['src/', 'examples/'].flatMap(d =>
+      readdirSync(new URL(d, root), { recursive: true })
+        .filter(f => /\.(js|html)$/.test(f))
+        .map(f => d + f),
+    );
+  assert.ok(files.length > 10);
+  // The same list as for the lint rules, which do not see the examples
+  const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])`);
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8').replace(/^\s*(\/\/|<!--).*$/gm, ''), forbidden, f);
+});

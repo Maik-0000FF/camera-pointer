@@ -1,0 +1,23 @@
+<!--
+SPDX-FileCopyrightText: 2026 Maik-0000FF
+SPDX-License-Identifier: MIT
+-->
+
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version may change the interface.
+
+## [0.1.0] - unreleased
+
+First version.
+
+### Added
+
+- Pointer from four corner marks in the camera image, with position, roll, distance and the place of the camera
+- Detection in a worker, in the page where there is none
+- Calibration of the lens and of the curve of the screen, check of the accuracy
+- Adjustable smoothing
+- Short exposure where the browser allows it, set back when the camera is stopped, brightness of the marks adapts otherwise
+- Event `ended` when the camera is unplugged or its permission withdrawn
+- TypeScript types
+- Examples: the smallest page, the calibration, and an inspector that shows everything the library measures

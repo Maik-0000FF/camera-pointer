@@ -1,0 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Maik-0000FF
+// SPDX-License-Identifier: MIT
+
+import js from '@eslint/js';
+import globals from 'globals';
+
+const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
+  // Ways to store or send data. import() and new Worker() remain, both take only files of the library
+  FORBIDDEN_GLOBALS = [
+    'fetch',
+    'XMLHttpRequest',
+    'WebSocket',
+    'WebTransport',
+    'EventSource',
+    'RTCPeerConnection',
+    'BroadcastChannel',
+    'localStorage',
+    'sessionStorage',
+    'indexedDB',
+    'caches',
+    'cookieStore',
+  ],
+  FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', ...FORBIDDEN_GLOBALS];
+
+// Also searched for in the examples, see tests/browser.test.js
+export const FORBIDDEN = FORBIDDEN_MEMBERS;
+
+export default [
+  { ignores: ['dist/', 'private/', '**/*.ts'] },
+  js.configs.recommended,
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
+  {
+    rules: {
+      'eqeqeq': 'error',
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-script-url': 'error',
+      'no-var': 'error',
+      'prefer-const': ['error', { destructuring: 'all' }],
+      'no-throw-literal': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, __VERSION__: 'readonly' } },
+    rules: {
+      'no-console': 'error',
+      'no-restricted-globals': ['error', ...FORBIDDEN_GLOBALS.map(name => ({ name, message: PRIVACY }))],
+      'no-restricted-properties': ['error', ...FORBIDDEN_MEMBERS.map(property => ({ property, message: PRIVACY }))],
+    },
+  },
+  { files: ['build.js', 'eslint.config.js', 'tests/**/*.js'], languageOptions: { globals: { ...globals.node } } },
+];

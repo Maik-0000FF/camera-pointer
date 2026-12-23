@@ -1,0 +1,85 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Maik-0000FF
+SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>camera-pointer: smallest example</title>
+<style>
+body { margin: 0; overflow: hidden; background: #000; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#box { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #ddd; font: 18px system-ui, sans-serif; text-align: center; }
+button { padding: 12px 24px; font: inherit; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A cross at the spot the camera points at"></canvas>
+<div id="box"><p id="note" role="status"></p><button id="start" type="button">Start the camera</button></div>
+<script type="module">
+import { createPointer } from '../src/index.js';
+
+// Enter the values of your screen and camera, see README.md
+const SCREEN = { inch: 27, curve: 0 };
+const CROSS = { size: 24, width: 3, color: '#be185d' };
+const FALLBACK = '#aaa';
+
+const canvas = document.getElementById('view'),
+  ctx = canvas.getContext('2d'),
+  box = document.getElementById('box'),
+  note = document.getElementById('note'),
+  button = document.getElementById('start'),
+  pointer = createPointer({ canvas, screen: SCREEN });
+
+// What a user can do about the most common errors
+const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
+const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
+function draw() {
+  if (pointer.state === 'off') return;
+  const ratio = devicePixelRatio;
+  canvas.width = innerWidth * ratio;
+  canvas.height = innerHeight * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  // Your own content comes first
+  ctx.fillStyle = pointer.background || FALLBACK;
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  pointer.drawMarks();
+  const p = pointer.position();
+  if (p) {
+    ctx.strokeStyle = CROSS.color;
+    ctx.lineWidth = CROSS.width;
+    ctx.beginPath();
+    ctx.moveTo(p.x - CROSS.size, p.y);
+    ctx.lineTo(p.x + CROSS.size, p.y);
+    ctx.moveTo(p.x, p.y - CROSS.size);
+    ctx.lineTo(p.x, p.y + CROSS.size);
+    ctx.stroke();
+  }
+  requestAnimationFrame(draw);
+}
+
+pointer.on('state', state => (document.title = `camera-pointer: ${state}`));
+pointer.on('ended', () => {
+  box.hidden = false;
+  note.textContent = 'The camera is gone. Plug it in and start again.';
+});
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  note.textContent = '';
+  try {
+    await pointer.start();
+    if (pointer.state !== 'off') {
+      box.hidden = true;
+      draw();
+    }
+  } catch (e) {
+    note.textContent = helpFor(e);
+  }
+  button.disabled = false;
+});
+</script>
+</body>
+</html>

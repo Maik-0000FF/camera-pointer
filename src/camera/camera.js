@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2026 Maik-0000FF
+// SPDX-License-Identifier: MIT
+
+import { CAMERA } from '../config.js';
+import { exposureOf, fixExposure, restoreExposure } from './exposure.js';
+import { pixelReader } from './pixels.js';
+
+const stopTracks = stream => stream.getTracks().forEach(t => t.stop());
+
+// The camera: stream, exposure and the pixels of each new image. Nothing is stored and nothing leaves the page
+export class Camera {
+  constructor({ deviceId, exposureMs = CAMERA.exposureMs } = {}) {
+    this.deviceId = deviceId;
+    this.exposureMs = exposureMs;
+    this.video = this.stream = this.read = null;
+    this.exposure = 'auto'; // 'fixed' once the page controls it
+    this.before = null; // exposure to set back, null while it is untouched
+    this.run = 0;
+  }
+  /* onImage(image, now) is called for every new image. image.pixels() reads it at once, which blocks the page for some milliseconds,
+     image.bitmap() returns a promise of an ImageBitmap that a worker can read instead.
+     Situation                                               start()      Afterwards
+     camera delivers                                         resolves     onImage for every image
+     no camera, no permission, video does not play           rejects      camera off
+     stop() before start() is done                           resolves     camera off, also when a later step fails
+     stop() and a new start() while the first one waits      resolves     only the camera of the new start is on
+     camera unplugged or permission withdrawn, also while    resolves     camera off, onEnd once
+     it starts */
+  async start(onImage, onEnd = () => {}) {
+    const run = ++this.run,
+      current = () => run === this.run;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia)
+        throw Object.assign(new Error('camera-pointer: the browser gives no camera, the page needs https or localhost'), {
+          name: 'NotSupportedError',
+        });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          width: { ideal: CAMERA.width },
+          height: { ideal: CAMERA.height },
+          frameRate: { ideal: CAMERA.fps },
+          ...(this.deviceId ? { deviceId: { exact: this.deviceId } } : {}),
+        },
+      });
+      // Kept out of this.stream, which may already belong to a newer start
+      if (!current()) {
+        stopTracks(stream);
+        return;
+      }
+      this.stream = stream;
+      const [track] = stream.getVideoTracks();
+      track.addEventListener('ended', () => {
+        if (!current()) return;
+        this.stop();
+        onEnd();
+      });
+      if (this.exposureMs) {
+        this.before = exposureOf(track, this.exposureMs);
+        const { result } = await fixExposure(track, this.exposureMs, current);
+        if (!current()) return;
+        this.exposure = result === 'fixed' ? 'fixed' : 'auto';
+        if (result !== 'fixed') this.before = null;
+      }
+      const v = (this.video = document.createElement('video'));
+      v.muted = v.playsInline = true;
+      v.srcObject = stream;
+      // Browsers signal new images reliably only for videos that are part of the page
+      v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+      document.body.append(v);
+      await v.play();
+      if (current()) this.watch(run, onImage);
+    } catch (e) {
+      if (!current()) return;
+      this.stop();
+      throw e;
+    }
+  }
+  watch(run, onImage) {
+    const v = this.video,
+      next = () => {
+        if (run !== this.run) return;
+        this.watch(run, onImage);
+        onImage(this, performance.now());
+      };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(next);
+    else {
+      // Older browsers: look for a new image before each repaint
+      const seen = v.currentTime,
+        look = () => (run !== this.run ? undefined : v.currentTime === seen ? requestAnimationFrame(look) : next());
+      requestAnimationFrame(look);
+    }
+  }
+  pixels() {
+    this.read ??= pixelReader(() => document.createElement('canvas'));
+    return this.read(this.video, this.video.videoWidth, this.video.videoHeight);
+  }
+  bitmap() {
+    return createImageBitmap(this.video);
+  }
+  stop() {
+    this.run++;
+    this.release();
+  }
+  // Gives the camera back the exposure it had
+  async restore() {
+    const { stream, before } = this;
+    if (stream && before) await restoreExposure(stream.getVideoTracks()[0], before);
+  }
+  release() {
+    const { stream } = this;
+    if (stream && this.before) {
+      // A camera that is off takes no settings, so it stays on for this moment. Its images are not read any more
+      const late = new Promise(done => setTimeout(done, CAMERA.restoreMs));
+      Promise.race([this.restore(), late]).then(() => stopTracks(stream));
+    } else if (stream) stopTracks(stream);
+    if (this.video) this.video.remove();
+    this.stream = this.video = this.before = null;
+    this.exposure = 'auto';
+  }
+}

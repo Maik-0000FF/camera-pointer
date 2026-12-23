@@ -1,0 +1,104 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Maik-0000FF
+SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>camera-pointer: calibration</title>
+<style>
+body { margin: 0; overflow: hidden; background: #000; color: #9aa5b4; font: 20px/1.5 system-ui, sans-serif; }
+canvas { display: block; width: 100vw; height: 100vh; }
+#text { position: fixed; left: 0; right: 0; top: 57%; text-align: center; white-space: pre-line; }
+form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 24px; background: #15181d; border-radius: 8px; color: #b8c0ca; }
+label { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
+input, select { width: 90px; font: inherit; }
+select { width: auto; }
+form { width: 420px; }
+form p { margin: 0 0 12px; font-size: 16px; }
+button { width: 100%; padding: 8px; font: inherit; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Marks and dots for the calibration"></canvas>
+<div id="text" role="status"></div>
+<form id="form">
+  <label>Screen diagonal in inches <input name="inch" type="number" min="10" max="100" step="0.1" value="27" required></label>
+  <label>Shape of the screen <select name="shape"><option value="flat">Flat</option><option value="curved">Curved</option><option value="unknown">Curved, radius unknown</option></select></label>
+  <div id="radius" hidden>
+    <label>Radius in mm <input name="curve" type="number" min="500" max="5000" step="50" value="1500" required></label>
+    <p>The number before the R in the data sheet, such as 1500 for 1500R. The smaller, the stronger the curve.</p>
+  </div>
+  <button>Start the calibration</button>
+</form>
+<script type="module">
+import { LENS, createPointer } from '../src/index.js';
+
+const RESULTS = {
+  flat: 'The directions were too similar. Move further to the sides.',
+  failed: 'The lens could not be calculated.',
+  poor: 'The dots do not fit together. Are the diagonal and the shape of the screen right?',
+  vague: 'The field of view is still uncertain. Measure from steeper angles.',
+};
+const canvas = document.getElementById('view'),
+  ctx = canvas.getContext('2d'),
+  form = document.getElementById('form'),
+  text = document.getElementById('text');
+// What a user can do about the most common errors
+const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
+const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
+let pointer = null;
+// Radius for the library: 0 for flat, null when it should be estimated
+const curveOf = () => ({ flat: 0, curved: Number(form.curve.value), unknown: null })[form.shape.value];
+form.shape.addEventListener('change', () => (document.getElementById('radius').hidden = form.curve.disabled = form.shape.value !== 'curved'));
+form.shape.dispatchEvent(new Event('change'));
+
+function draw() {
+  if (!pointer) return;
+  canvas.width = innerWidth * devicePixelRatio;
+  canvas.height = innerHeight * devicePixelRatio;
+  pointer.drawMarks();
+  requestAnimationFrame(draw);
+}
+function showProgress({ frames, needed, sides, missing, side }) {
+  text.textContent = [
+    missing.length ? `Move the whole camera: ${missing.join(', ')}` : 'A few more directions',
+    'Keep aiming at the center and hold still for a moment',
+    `Camera stands now: ${pointer.state === 'ok' ? side || 'in front' : `not known, marks not detected (${pointer.state})`}   ${Object.entries(sides).map(([s, n]) => `${s} ${Math.min(n, LENS.minSide)}/${LENS.minSide}`).join('   ')}   total ${frames}/${needed}`,
+  ].join('\n');
+}
+function showResult(r) {
+  const at = pointer.position();
+  text.textContent =
+    r.result === 'ok'
+      ? `camera: { fov: ${r.fov.toFixed(1)}, k1: ${r.k1.toFixed(3)} }, screen: { curve: ${r.curve.toFixed(0)} }\nUncertainty ${r.sigma.toFixed(1)} degrees${at ? `\nDistance from the lens to the screen: ${(at.distance / 10).toFixed(0)} cm. Check it with a tape measure` : ''}`
+      : `${RESULTS[r.result]} Reload the page to try again.`;
+}
+function end(message) {
+  pointer = null;
+  form.hidden = false;
+  text.textContent = message;
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  form.hidden = true;
+  pointer = createPointer({ canvas, screen: { inch: Number(form.inch.value), curve: curveOf() } });
+  pointer.on('calibration', r => r.result !== 'stopped' && (r.result ? showResult(r) : showProgress(r)));
+  pointer.on('ended', () => end('The camera is gone. Plug it in and start again.'));
+  try {
+    // Some browsers have no fullscreen for pages, it works without as well
+    await document.documentElement.requestFullscreen?.().catch(() => {});
+    await pointer.start();
+    if (pointer?.state !== 'starting' && pointer?.state !== 'ok') return;
+    pointer.calibrate();
+    draw();
+  } catch (e) {
+    end(helpFor(e));
+  }
+});
+</script>
+</body>
+</html>

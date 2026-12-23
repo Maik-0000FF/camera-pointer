@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Maik-0000FF
+# SPDX-License-Identifier: MIT
+
+# Versions younger than a day are refused, harmful ones are usually found within hours
+minimumReleaseAge: 1440
+# Refuses a version that was published with weaker proof of its origin than the ones before
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+# esbuild works without its install script, its program comes as a package of its own
+allowBuilds:
+  esbuild: false
