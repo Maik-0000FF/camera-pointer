@@ -18,6 +18,8 @@ SPDX-License-Identifier: MIT
 
 **Hold a webcam in your hand, aim at the screen, and your page knows the spot.** No sensor bar, no special hardware, no installation: four small marks in the corners of the screen are all the library needs.
 
+**[Try the inspector in your browser](https://maik-0000ff.github.io/camera-pointer/)**
+
 ![Left the screen with its four marks and the pointer, right the moving camera image with the detected marks outlined in green](docs/assets/demo.gif)
 
 *Left: the screen. Right: what the camera sees. The camera image is simulated here, the detection is real.*
@@ -89,7 +91,9 @@ GitHub signs where the files come from. If you want to check that they were buil
 
 ### Examples
 
-They need a web server, because browsers do not load modules from the disk. The project brings a small one. You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io):
+**[Try the inspector in your browser](https://maik-0000ff.github.io/camera-pointer/)**, without installing anything. The camera image stays on your device.
+
+To run the examples on your own computer, you need a web server, because browsers do not load modules from the disk. The project brings a small one. You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io):
 
 ```bash
 git clone https://github.com/Maik-0000FF/camera-pointer.git
