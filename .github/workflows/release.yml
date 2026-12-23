@@ -3,7 +3,7 @@
 
 name: Release
 
-# A version tag builds the files and prepares a release on GitHub. It is a draft until the maintainer publishes it by hand
+# A version tag checks, builds and signs the files of a release. The maintainer then creates the release from them, see CONTRIBUTING.md
 on:
   push:
     tags: ['v*']
@@ -45,15 +45,14 @@ jobs:
           name: release
           path: dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
   # Runs only programs of GitHub. No checkout, no other packages
-  draft:
+  sign:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write # creates the release
       id-token: write # signs the proof of origin
       attestations: write # stores it
       artifact-metadata: write # links it to the files
@@ -64,7 +63,3 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: camera-pointer.*
-      - name: Prepare the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" camera-pointer.* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "camera-pointer ${GITHUB_REF_NAME#v}" --notes-file notes.md
