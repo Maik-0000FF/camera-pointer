@@ -38,7 +38,12 @@ jobs:
           mkdir "$SITE"
           cp -r examples src LICENSE "$SITE"
           test -f "$SITE/$START"
-          printf '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<title>camera-pointer</title>\n<meta http-equiv="refresh" content="0; url=%s">\n<p><a href="%s">Open the inspector</a></p>\n</html>\n' "$START" "$START" > "$SITE/index.html"
+          # The start page leads on and carries the preview of the inspector, programs that show one do not follow it
+          {
+            printf '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<title>camera-pointer</title>\n'
+            grep -E '^<(link rel="canonical"|meta (name="(description|twitter:card)"|property="og:))' "$SITE/$START"
+            printf '<meta http-equiv="refresh" content="0; url=%s">\n<p><a href="%s">Open the inspector</a></p>\n</html>\n' "$START" "$START"
+          } > "$SITE/index.html"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ env.SITE }}

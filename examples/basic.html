@@ -6,6 +6,8 @@ SPDX-License-Identifier: MIT
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- The browser itself refuses to send anything or to load anything from other places -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src blob: mediastream:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>camera-pointer: smallest example</title>
 <style>
@@ -13,12 +15,13 @@ body { margin: 0; overflow: hidden; background: #000; }
 canvas { display: block; width: 100vw; height: 100vh; }
 #box { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #ddd; font: 18px system-ui, sans-serif; text-align: center; }
 button { padding: 12px 24px; font: inherit; }
+a { color: #f472b6; }
 [hidden] { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view" role="img" aria-label="A cross at the spot the camera points at"></canvas>
-<div id="box"><p id="note" role="status"></p><button id="start" type="button">Start the camera</button></div>
+<div id="box"><p id="note" role="status"></p><button id="start" type="button">Start the camera</button><p><a href="privacy.html">Privacy</a></p></div>
 <script type="module">
 import { createPointer } from '../src/index.js';
 
