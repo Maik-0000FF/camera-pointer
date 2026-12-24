@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 release/
+_site/
 *.tgz
 
 # Local notes and personal tools
@@ -37,6 +38,10 @@ secrets.*
 *.log
 *.dump
 *.bundle
+
+# Backup copies left by editors and merges
+*.bak
+*.orig
 
 # Editors and systems
 .idea/
