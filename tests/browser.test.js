@@ -220,6 +220,17 @@ for (const error of [null, new Error('broken')])
     assert.deepEqual(p.left, NOTHING);
   });
 const running = () => createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } });
+test('pointer: the function returned by on() removes the listener and returns nothing', async t => {
+  page(t);
+  const pointer = running(),
+    seen = [],
+    off = pointer.on('state', s => seen.push(s));
+  assert.equal(off(), undefined);
+  assert.equal(off(), undefined);
+  pointer.on('state', s => s === 'starting' && pointer.stop());
+  await pointer.start();
+  assert.deepEqual(seen, []);
+});
 test('pointer: stopped by a listener that hears of the start, the camera stays off', async t => {
   const p = page(t),
     pointer = running();
