@@ -7,20 +7,26 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { createPointer } from '../src/index.js';
 import { Camera } from '../src/camera/camera.js';
-import { fixExposure, restoreExposure } from '../src/camera/exposure.js';
+import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
 import { CAMERA, LENS } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
 import { drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 
-function track({ modes = ['manual', 'continuous'], range = { min: 3, max: 2047, step: 1 }, obeys = true, throws = false } = {}) {
+function track({
+  modes = ['manual', 'continuous'],
+  range = { min: 3, max: 2047, step: 1 },
+  obeys = true,
+  throws = false,
+  rounds = v => v,
+} = {}) {
   const now = { exposureMode: 'continuous', exposureTime: 300 };
   return {
     getCapabilities: () => ({ exposureMode: modes, exposureTime: range }),
     getSettings: () => now,
     applyConstraints: async ({ advanced: [c] }) => {
       if (throws) throw new Error('refused');
-      if (obeys) Object.assign(now, c);
+      if (obeys) Object.assign(now, c, c.exposureTime && { exposureTime: rounds(c.exposureTime) });
     },
   };
 }
@@ -31,11 +37,51 @@ for (const [name, given, expected] of [
   ['no exposure time', track({ range: null }), { result: 'unsupported' }],
   ['applied', track(), { result: 'fixed', ms: 8 }],
   ['shortest time of the camera is longer', track({ range: { min: 100, max: 2047, step: 1 } }), { result: 'fixed', ms: 10 }],
+  ['rounded', track({ rounds: v => v - 2 }), { result: 'fixed', ms: 7.8 }],
+  ['rounded to coarse steps', track({ range: { min: 50, max: 2000, step: 50 }, rounds: () => 100 }), { result: 'fixed', ms: 10 }],
+  ['another time than the wanted one', track({ rounds: v => v + 3 }), { result: 'refused' }],
   ['ignored', track({ obeys: false }), { result: 'refused' }],
   ['rejected', track({ throws: true }), { result: 'refused' }],
 ])
   test(`exposure: ${name}`, async () => assert.deepEqual(await fixExposure(given, 8), expected));
 
+// Row by row after the table of exposureOf in src/camera/exposure.js, the wanted time is 8 ms
+const AUTOMATIC = { exposureMode: 'continuous' },
+  RANGE = { min: 3, max: 2047, step: 1 };
+for (const [name, now, can, expected] of [
+  ['automatic', { exposureMode: 'continuous', exposureTime: 80 }, {}, 'same'],
+  ['manual with another time', { exposureMode: 'manual', exposureTime: 83 }, {}, 'same'],
+  ['manual without a time', { exposureMode: 'manual' }, {}, 'same'],
+  ['left behind', { exposureMode: 'manual', exposureTime: 80 }, {}, AUTOMATIC],
+  ['left behind and rounded', { exposureMode: 'manual', exposureTime: 78 }, {}, AUTOMATIC],
+  [
+    'left behind with coarse steps',
+    { exposureMode: 'manual', exposureTime: 100 },
+    { exposureTime: { min: 50, max: 2000, step: 50 } },
+    AUTOMATIC,
+  ],
+  [
+    'left behind at the shortest time',
+    { exposureMode: 'manual', exposureTime: 100 },
+    { exposureTime: { min: 100, max: 2047, step: 1 } },
+    AUTOMATIC,
+  ],
+  ['left behind at the longest time', { exposureMode: 'manual', exposureTime: 50 }, { exposureTime: { min: 3, max: 50 } }, AUTOMATIC],
+  ['left behind, no automatic mode', { exposureMode: 'manual', exposureTime: 80 }, { exposureMode: ['manual'] }, 'same'],
+  ['manual without a range', { exposureMode: 'manual', exposureTime: 80 }, { exposureTime: undefined }, 'same'],
+  ['no mode told', {}, {}, null],
+])
+  test(`exposure before: ${name}`, () => {
+    const t = { getSettings: () => now, getCapabilities: () => ({ exposureMode: ['manual', 'continuous'], exposureTime: RANGE, ...can }) };
+    assert.deepEqual(exposureOf(t, 8), expected === 'same' ? { exposureTime: undefined, ...now } : expected);
+  });
+test('exposure before: browser without settings or capabilities', () => {
+  assert.equal(exposureOf({}, 8), null);
+  assert.deepEqual(exposureOf({ getSettings: () => ({ exposureMode: 'manual', exposureTime: 80 }) }, 8), {
+    exposureMode: 'manual',
+    exposureTime: 80,
+  });
+});
 test('exposure: when the time is refused the camera gets its automatic mode back', async () => {
   for (const reaction of ['rejects', 'ignores']) {
     const now = { exposureMode: 'continuous', exposureTime: 300 },
@@ -294,7 +340,7 @@ test('pointer: a start after stop() does not share the stopped one', async t => 
 });
 /* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
    Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running */
-function settingsPage(t, { mode = 'continuous', time = 300, hangs = false } = {}) {
+function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false } = {}) {
   const p = page(t),
     now = { exposureMode: mode, exposureTime: time },
     { getUserMedia } = navigator.mediaDevices;
@@ -303,7 +349,7 @@ function settingsPage(t, { mode = 'continuous', time = 300, hangs = false } = {}
     const stream = await getUserMedia(),
       [camera] = stream.getVideoTracks();
     camera.getSettings = () => ({ ...now });
-    camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min: 3, max: 2047 } });
+    camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min, max: 2047 } });
     camera.applyConstraints = async ({ advanced: [c] }) => {
       if (hangs && fixed) return new Promise(() => {});
       if (!camera.live) throw new Error('camera is off');
@@ -318,6 +364,7 @@ for (const [name, given, expected] of [
   ['automatic', {}, { exposureMode: 'continuous' }],
   ['manual with a time of its own', { mode: 'manual', time: 250 }, { exposureMode: 'manual', exposureTime: 250 }],
   ['left behind by a closed page', { mode: 'manual', time: 79 }, { exposureMode: 'continuous' }],
+  ['left behind by a closed page at its shortest time', { mode: 'manual', time: 100, min: 100 }, { exposureMode: 'continuous' }],
 ])
   test(`exposure: set back after stop(), before it was ${name}`, async t => {
     const { p, now, wait } = settingsPage(t, given),
@@ -325,7 +372,7 @@ for (const [name, given, expected] of [
       started = pointer.start();
     for (const s of ['permission', 'play']) await p.go(s);
     await started;
-    assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
+    assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: given.min ?? 80 }]);
     pointer.stop();
     await wait(10);
     for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
