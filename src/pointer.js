@@ -24,7 +24,7 @@ const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
    Option             Allowed                                        Otherwise
    canvas             a canvas that gives a 2D context               TypeError
    screen.inch        positive number, diagonal of the screen        RangeError
-   screen.curve       radius in mm of at least half the diagonal,    RangeError
+   screen.curve       radius in mm, at least smallestCurve(inch),    RangeError
                       0 for flat, null to estimate it (default 0)
    smoothing          0 (direct) to 1 (smooth)                       RangeError
    camera.fov         within LENS.fov                                RangeError
@@ -36,6 +36,8 @@ const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
    camera.deviceId    not empty string from enumerateDevices(),      RangeError
                       without it the browser chooses
    Numbers given as text are refused as well */
+// The solver knows no stronger bend. Half the diagonal is more than half the width, whatever the shape of the screen is
+const smallestCurve = inch => (inch * MM_PER_INCH) / 2 / POSE.bendMax;
 const validSmoothing = v => Number.isFinite(v) && v >= 0 && v <= 1;
 function checked(options) {
   const { canvas } = options ?? {},
@@ -58,7 +60,7 @@ function checked(options) {
     };
   if (!canvas || typeof canvas.getContext !== 'function') throw new TypeError('camera-pointer: canvas is missing');
   need(Number.isFinite(o.inch) && o.inch > 0, 'screen.inch');
-  need(o.curve === null || o.curve === 0 || (Number.isFinite(o.curve) && o.curve >= (o.inch * MM_PER_INCH) / 2), 'screen.curve');
+  need(o.curve === null || o.curve === 0 || (Number.isFinite(o.curve) && o.curve >= smallestCurve(o.inch)), 'screen.curve');
   need(validSmoothing(o.smoothing), 'smoothing');
   need(Number.isFinite(o.fov) && o.fov > LENS.fov[0] && o.fov < LENS.fov[1], 'camera.fov');
   need(Number.isFinite(o.k1) && Math.abs(o.k1) < LENS.k1Max, 'camera.k1');

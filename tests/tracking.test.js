@@ -86,6 +86,26 @@ test('radius unknown: a hit that cannot measure the bend keeps the one it was fo
   assert.ok(Math.abs(finder.bendNow() - bend) < 0.05, `bend ${finder.bendNow()}`);
   assert.ok(aimOff(finder.detect(picture(pose), layout, FRAME), pose) < 1);
 });
+// The first image always needs a search, a sudden drop to less than half needs one more
+for (const [name, whites, blur, needed] of [
+  ['gets darker', [230, 190, 150, 120, 95, 75], 9, 1],
+  ['flickers', [230, 95, 230, 95, 230, 95], 5, 2],
+])
+  test(`image ${name}: tracking goes on without further searches`, () => {
+    const finder = new MarkFinder(),
+      search = finder.search.bind(finder),
+      pose = poseAt(1100, 0, 0, [3, 6, 0]);
+    let searches = 0,
+      off = 0;
+    finder.search = known => {
+      searches++;
+      return search(known);
+    };
+    for (const [i, white] of whites.entries())
+      off = Math.max(off, aimOff(finder.detect(picture(pose, { white, blur, noise: 8 }), L, i * FRAME), pose));
+    assert.equal(searches, needed);
+    assert.ok(off < 0.5, `${off.toFixed(2)} mm`);
+  });
 test('jumps: tilt with all marks is accepted at once', () => {
   const to = poseAt(900, 0, 0, [0, 35, 0]);
   assert.ok(follow(poseAt(900), to, FRAME).off < 1.5);

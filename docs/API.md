@@ -27,7 +27,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 |---|---|---|
 | `canvas` | The canvas for the marks. It should fill the screen | needed |
 | `screen.inch` | Diagonal of the visible area in inches | needed |
-| `screen.curve` | Radius of a curved screen in mm, at least half the diagonal. `0` for flat, `null` to estimate it | `0` |
+| `screen.curve` | Radius of a curved screen in mm, at least 0.56 times the diagonal. `0` for flat, `null` to estimate it | `0` |
 | `camera.fov` | Horizontal field of view in degrees, more than 35 and less than 120 | `70` |
 | `camera.k1` | Distortion of the lens, from a calibration. More than -0.4 and less than 0.4 | `0` |
 | `camera.exposure` | `'auto'`: the library sets it where it can. `'fixed'`: you have set it outside of the page | `'auto'` |
