@@ -26,13 +26,14 @@ const PLACES = [
    one visible, pose known not long ago                ok when the mark is whole or its corner is in the image
    one visible, pose never known or forgotten          cut
    mark cut off by the edge of the image               tracking uses the visible part, a search only near a recent pose
-   depth, roll or tilt jumps                           rejected while the last pose is fresh
+   depth or roll jumps                                 rejected while the last pose is fresh
+   tilt jumps                                          the same with a single mark, ok with more, they fix the tilt
    image rows shifted by a fast movement               ok, the skew is estimated as well
    other bright areas                                  rejected, they are no L or do not fit the pose
    only other bright areas                             none
    empty or dark image                                 dark
    overexposed image                                   bright
-   camera rolled by more than about 40 degrees         not supported */
+   camera rolled by more than about 40 degrees         not supported. Upside down it passes for upright, the marks look the same then */
 export class MarkFinder {
   constructor() {
     this.key = '';

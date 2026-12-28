@@ -61,7 +61,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | Value | Meaning |
 |---|---|
 | `x`, `y` | The point on the screen in CSS pixels, from the top left corner of the canvas. It can lie outside of the canvas |
-| `roll` | Tilt of the camera in degrees, positive when it is turned clockwise |
+| `roll` | Tilt of the camera in degrees, positive when it is turned clockwise. Works up to about 35 degrees to either side. A camera held upside down passes for upright, and the position is mirrored |
 | `distance` | From the lens to the screen in mm |
 | `camera` | Place of the lens in mm from the center of the canvas: `x` to the right, `y` down, `z` in front of the screen |
 
