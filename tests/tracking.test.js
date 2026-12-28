@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { POSE } from '../src/config.js';
 import { MarkFinder } from '../src/detect/finder.js';
-import { aimOff, clutter, layoutOf, picture, poseAt } from './scene.js';
+import { aimOff, bendOf, clutter, layoutOf, picture, poseAt } from './scene.js';
 
 const L = layoutOf(),
   FRAME = 33;
@@ -62,6 +62,20 @@ for (const [name, before, to] of [
     assert.ok(finder.detect(image, L, last + SOON) === null, 'accepted too early');
     assert.ok(aimOff(finder.detect(image, L, last + LATER), to) < 1.5);
   });
+test('radius unknown: a strong curve is measured once enough marks come into the image', () => {
+  const bend = bendOf(1000),
+    layout = layoutOf({ bend: null }),
+    finder = new MarkFinder();
+  let found = null,
+    pose = null;
+  for (const [i, x] of [-0.9, -0.8, -0.7, -0.5, -0.3, -0.1].entries()) {
+    pose = poseAt(900, x, 0, [3, 5, 0], bend);
+    found = finder.detect(picture(pose, { noise: 8 }), layout, i * FRAME);
+  }
+  assert.equal(found?.count, 4);
+  assert.ok(aimOff(found, pose) < 1);
+  assert.ok(Math.abs(found.pose[6] - bend) < 0.03);
+});
 test('jumps: tilt with all marks is accepted at once', () => {
   const to = poseAt(900, 0, 0, [0, 35, 0]);
   assert.ok(follow(poseAt(900), to, FRAME).off < 1.5);

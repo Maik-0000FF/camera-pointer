@@ -21,7 +21,7 @@ Data sheets give the curve as a number with an R, for example **1500R**. It is t
 |---|---|
 | Flat | `0` |
 | Curved, radius known | the number before the R, such as `1500` |
-| Curved, radius unknown | `null`, the library then estimates it from the camera image |
+| Curved, radius unknown | `null`, the library then estimates it from the camera image. This needs a calibrated lens, because the distortion of a lens looks much like a curve. The radius from the data sheet is always better |
 
 A calibration measures the radius as well, unless the screen is entered as flat. After it `pointer.curve` holds the measured value.
 
