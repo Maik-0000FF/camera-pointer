@@ -81,7 +81,8 @@ export class MarkFinder {
       return null;
     }
     hit = this.learnBend(hit);
-    this.older = known ? this.pose : null;
+    // Only two poses shortly after each other tell a movement
+    this.older = this.fresh ? this.pose : null;
     this.pose = hit.pose;
     this.skew = hit.skew;
     this.lastAt = now;
