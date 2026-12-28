@@ -118,7 +118,7 @@ The library stores nothing itself.
 ## Constants
 
 - `MARKS`: how much room the marks take, to keep your own content clear of them. `inset` and `band` are shares of the shorter side of the canvas, `arm` of the side it runs along.
-- `DOT_RADIUS`: radius of the dots that the calibration and `check()` show, as a share of the shorter side of the canvas. Keep four times this radius around each dot black, the detection needs it.
+- `DOT_RADIUS`: radius of the dots that the calibration and `check()` show, as a share of the shorter side of the canvas. The library draws a black disc with four times this radius behind each dot. Keep your own content out of it, the detection needs the dark surroundings.
 - `VERSION`: the version of the built files, helpful in bug reports. `'source'` when the source is used directly.
 - `LENS`: the limits of the calibration, for showing its progress. `minFrames` and `minSide` are the images needed in total and from each side, `fov` the smallest and largest field of view.
 
