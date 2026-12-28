@@ -15,7 +15,9 @@ const timeFor = (range, ms) => Math.min(range.max, Math.max(range.min, ms * STEP
    Camera now                                          Result
    automatic, or manual with another time              as it is
    manual with the time that would be set, that is     automatic: a page was closed without stop() and left it behind.
-   ms or the nearest allowed time, automatic possible  Whoever sets this time by hand uses the option 'fixed', then nothing is touched
+   ms or the nearest allowed time, within its          Whoever sets this time by hand uses the option 'fixed', then nothing is touched
+   rounding or one step of the camera, automatic
+   possible
    the same, automatic not possible                    as it is
    manual, the camera tells no range of times          as it is, this library cannot have set it
    browser does not tell                               null */
