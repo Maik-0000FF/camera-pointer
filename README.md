@@ -41,7 +41,7 @@ Pointing at a screen usually takes extra hardware: infrared lights, a gyroscope 
 - Smooth movement between the camera images, adjustable from direct to calm
 - Sets a short exposure time where the browser allows it, so that fast movements stay sharp
 - Measures its own error on the screen, in millimeters
-- Copes with interruptions: reports an unplugged camera and starts again cleanly
+- Copes with interruptions: reports a camera that is unplugged or delivers no image, and starts again cleanly
 - One file, no dependencies, TypeScript types included
 - The camera image never leaves the page
 
@@ -117,6 +117,8 @@ Two smaller examples show how to use the library in your own page:
 |---|---|
 | ![Gray background, four marks and a cross](docs/assets/basic.webp) | ![Dots and instructions of the calibration](docs/assets/calibration.webp) |
 | The smallest useful page: marks, camera and a cross | Measures the lens and the curve of the screen |
+
+Both use the messages in `examples/shared.js`. If you copy a page, take this file with you.
 
 ## Built With It
 
