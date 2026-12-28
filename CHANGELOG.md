@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ## [Unreleased]
 
+### Fixed
+
+- `stats.fps` and `stats.ms` become `0` when no more images come
+- A calibration reports once more when no more images come, and it ends with `stopped` when the camera cannot be started. `check()` is off then as well
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

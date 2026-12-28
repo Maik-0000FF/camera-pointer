@@ -27,6 +27,10 @@ export class LensSession {
     this.side = null; // where the camera stands now
     this.last = null;
   }
+  // The camera is not seen any more
+  pause() {
+    this.side = this.last = null;
+  }
   // Sides that still need images
   get missing() {
     return SIDES.filter(s => this.sides[s] < LENS.minSide);

@@ -40,7 +40,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | Member | Meaning |
 |---|---|
-| `start()` | Asks for the camera. Rejects when it cannot be started. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
+| `start()` | Asks for the camera. Rejects when it cannot be started, a calibration ends then and `check()` is off. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
 | `stop()` | Camera off. Ends a calibration and turns `check()` off |
 | `drawMarks()` | Draws the marks. Call it in every frame, after your own content. In a pause you can leave it out, the marks keep their brightness. A `clip()` that is active cuts the marks as well |
 | `position(now)` | Where the camera points, or `null` while the marks are not detected, see below. `now` is a time like `performance.now()`, by default the present |
@@ -50,7 +50,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `on(event, f)` | Adds a listener, returns a function that removes it |
 | `state` | See [States](#states) |
 | `smoothing` | Can be changed at any time |
-| `stats` | `fps`, `ms` per image, `inWorker`, `error` in image pixels, `curve`: how well it works at the moment. The last two are `null` while nothing is detected |
+| `stats` | `fps`, `ms` per image, `inWorker`, `error` in image pixels, `curve`: how well it works at the moment. The last two are `null` while nothing is detected, `fps` and `ms` are `0` while no images come |
 | `mmPerPixel` | Length of a CSS pixel on the screen in mm |
 | `video`, `outlines` | The video of the camera and the detected marks in it, for a preview. For each mark its outer corner and the ends of both arms, as shares of the width and height. `null` while there is none |
 | `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled |
@@ -72,7 +72,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 |---|---|---|
 | `state` | The state changes | the new state |
 | `ended` | The camera was unplugged or its permission withdrawn. The pointer is `off` then, `start()` tries again | none |
-| `calibration` | With every image while the lens is measured | progress (`frames`, `needed`, `sides`, `missing`, `side`), and `result` at the end |
+| `calibration` | With every image while the lens is measured, and once when no more images come | progress (`frames`, `needed`, `sides`, `missing`, `side`), and `result` at the end |
 | `check` | With every image in which the marks are detected, while `check()` is on | `aim` and `dots` with their error in mm |
 
 `result` of a calibration is `null` while it goes on, then one of these:
@@ -84,7 +84,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `poor` | The dots do not fit together, check the diagonal and the radius. With `error` in image pixels |
 | `vague` | The field of view is still uncertain, measure from steeper angles. With `fov`, `k1`, `sigma` and `error` |
 | `failed` | No solution |
-| `stopped` | The pointer was stopped or the camera is gone |
+| `stopped` | The pointer was stopped, the camera is gone or could not be started |
 
 A change of the size of the canvas starts the measurement again. The calculation at the end takes about a tenth of a second and runs in the page.
 

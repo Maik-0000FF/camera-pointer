@@ -151,7 +151,12 @@ export function createPointer(options) {
   // The camera is still there but delivers nothing, for example because a switch on it covers the lens
   function onSilence() {
     last = null;
+    times = [];
+    ms = 0;
+    session?.pause();
     setState('none');
+    // Without images nothing else would tell that the calibration does not go on
+    if (session) emit('calibration', { result: null, ...session.progress });
   }
   function watchSilence() {
     clearTimeout(silence);
@@ -246,9 +251,7 @@ export function createPointer(options) {
     try {
       await camera.start(onImage, onEnd, watchSilence);
     } catch (e) {
-      clearTimeout(silence);
-      detector.end();
-      setState('off');
+      stop();
       throw e;
     }
   }

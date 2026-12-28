@@ -94,6 +94,19 @@ test('check of a pose measures how far it is off', () => {
   assert.equal(moved(14).verdict, 'wrong');
   assert.equal(checkPose(found, half, [], radius).verdict, 'open');
 });
+test('session: a pause forgets where the camera stood, but not what was measured', () => {
+  const session = new LensSession(),
+    see = now => session.add({ pose: poseAt(900, 0, 0, [0, 20, 0]) }, { x: 0, y: 0 }, { mmPerPixel }, now);
+  session.sides.above = 1;
+  see(0);
+  assert.notEqual(session.progress.side, null);
+  session.pause();
+  assert.equal(session.progress.side, null);
+  assert.equal(session.progress.sides.above, 1);
+  // The speed since the last image is unknown, so the next one does not count
+  assert.equal(see(1000), null);
+  assert.equal(session.progress.frames, 0);
+});
 test('session: collects resting views from all sides and finds the lens', () => {
   const session = new LensSession(),
     cam = camOf(66, 0),
