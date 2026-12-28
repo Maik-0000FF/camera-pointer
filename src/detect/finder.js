@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { IMAGE, POSE, REFERENCE_WIDTH, SEARCH, TRACK } from '../config.js';
-import { distance, lookAt, projector, ratio, rotation, skewed } from '../pose/geometry.js';
+import { IMAGE, POSE, REFERENCE_WIDTH, SEARCH, SECOND, TRACK } from '../config.js';
+import { NO_SKEW, distance, lookAt, projector, ratio, rotation, skewed } from '../pose/geometry.js';
 import { edgeResiduals, pointResiduals, solvePose } from '../pose/solve.js';
 import { EDGES, ENDS, OUTER, edgeOffset, edgePoints } from './edges.js';
-import { brightAreas, reduce, sample, toGray } from './image.js';
+import { brightAreas, median, reduce, sample, toGray } from './image.js';
 import { armBoxes } from './layout.js';
 
-const NO_SKEW = [0, 0];
-const median = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 // Corner, end of the horizontal arm and end of the vertical arm among the outermost points of an area, for each mark
 const PLACES = [
   [0, 1, 3],
@@ -72,7 +70,7 @@ export class MarkFinder {
       this.reset();
       this.key = layout.key;
     }
-    const age = (now - this.lastAt) / 1000,
+    const age = (now - this.lastAt) / SECOND,
       known = this.pose !== null && age < POSE.rememberFor;
     this.fresh = known && age < POSE.freshFor;
     this.recent = known && age < POSE.recentFor;
@@ -144,7 +142,7 @@ export class MarkFinder {
     const { marks, half } = this.layout,
       { g, w, h } = this,
       all = edgePoints(marks),
-      step = half.x * 0.02,
+      step = half.x * TRACK.normalStep,
       band = marks[0].band,
       groups = marks.length * EDGES,
       inImage = p => p.x > TRACK.border && p.y > TRACK.border && p.x < w - TRACK.border - 1 && p.y < h - TRACK.border - 1;
@@ -340,7 +338,7 @@ export class MarkFinder {
         const used = [a, b],
           across = marks[a.kind].sy !== marks[b.kind].sy;
         let fit = this.solve(pointResiduals(used.flatMap(c => this.pairs(c))), this.roughPose(a), this.bendNow(), across ? NO_SKEW : null);
-        if (!fit || fit.error > limit * 2) continue;
+        if (!fit || fit.error > limit * SEARCH.roughError) continue;
         const project = this.project(fit.pose, fit.skew);
         marks.forEach((m, kind) => {
           if (kind === a.kind || kind === b.kind) return;
@@ -392,7 +390,7 @@ export function aimOf(found, layout, center = { x: 0.5, y: 0.5 }) {
     p = lookAt(pose, cam, layout.half.x, { x: center.x * cam.cx * 2, y: center.y * cam.cy * 2 });
   if (!p) return null;
   const project = projector(pose, cam, layout.half.x),
-    a = project(-layout.half.x * 0.05, 0),
-    b = project(layout.half.x * 0.05, 0);
+    a = project(-layout.half.x * POSE.rollStep, 0),
+    b = project(layout.half.x * POSE.rollStep, 0);
   return { ...p, roll: Math.atan2(b.y - a.y, b.x - a.x) };
 }

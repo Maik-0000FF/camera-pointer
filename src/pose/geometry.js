@@ -84,6 +84,7 @@ export function lookAt(pose, cam, halfWidth, p) {
 
 /* Row skew: many cameras read the image row by row. When the camera moves meanwhile, the upper and the lower rows are shifted
    against each other. skew: [x, y] shift over the whole height of the image in pixels, zero in its center */
+export const NO_SKEW = [0, 0];
 export function skewed(project, cam, [vx, vy]) {
   return (x, y) => {
     const q = project(x, y),

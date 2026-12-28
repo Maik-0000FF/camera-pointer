@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { BRIGHTNESS, CAMERA, LENS, MM_PER_INCH, MOTION, POSE } from './config.js';
+import { BRIGHTNESS, CAMERA, LENS, MM_PER_INCH, MOTION, POSE, SECOND } from './config.js';
 import { dotOffsets, dotPlaces, dotRadius } from './calibrate/dots.js';
 import { focalOf } from './calibrate/lens.js';
 import { LensSession } from './calibrate/session.js';
@@ -11,11 +11,10 @@ import { Detector } from './detect/detector.js';
 import { aimOf } from './detect/finder.js';
 import { layoutMarks } from './detect/layout.js';
 import { drawDots, drawMarks } from './draw.js';
-import { degrees, placeOf, projector, skewed } from './pose/geometry.js';
+import { NO_SKEW, degrees, placeOf, projector, skewed } from './pose/geometry.js';
 import { Motion } from './motion.js';
 
 const EVENTS = ['state', 'ended', 'calibration', 'check'];
-const SECOND = 1000;
 // Image point that counts as the aim, as a share of the image, and the roll in rad that counts as upright
 const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
 
@@ -320,7 +319,7 @@ export function createPointer(options) {
       if (!last) return null;
       const { found, L } = last,
         { cam } = found,
-        project = skewed(projector(found.pose, cam, L.half.x), cam, found.skew || [0, 0]);
+        project = skewed(projector(found.pose, cam, L.half.x), cam, found.skew || NO_SKEW);
       return L.marks.map(m =>
         m.points.map(p => {
           const q = project(p.x, p.y);
