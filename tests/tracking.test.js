@@ -76,6 +76,16 @@ test('radius unknown: a strong curve is measured once enough marks come into the
   assert.ok(aimOff(found, pose) < 1);
   assert.ok(Math.abs(found.pose[6] - bend) < 0.03);
 });
+test('radius unknown: a hit that cannot measure the bend keeps the one it was found with', () => {
+  const bend = bendOf(1000),
+    layout = layoutOf({ bend: null }),
+    pose = poseAt(700, 0, 0, [0, 0, 0], bend),
+    finder = new MarkFinder();
+  finder.learnBend = hit => hit;
+  assert.ok(finder.detect(picture(pose), layout, 0));
+  assert.ok(Math.abs(finder.bendNow() - bend) < 0.05, `bend ${finder.bendNow()}`);
+  assert.ok(aimOff(finder.detect(picture(pose), layout, FRAME), pose) < 1);
+});
 test('jumps: tilt with all marks is accepted at once', () => {
   const to = poseAt(900, 0, 0, [0, 35, 0]);
   assert.ok(follow(poseAt(900), to, FRAME).off < 1.5);

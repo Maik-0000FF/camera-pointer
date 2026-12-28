@@ -30,7 +30,8 @@ const PLACES = [
    tilt jumps                                          the same with a single mark, ok with more, they fix the tilt
    image rows shifted by a fast movement               ok, the skew is estimated as well
    curve unknown, three or more marks visible          ok at any usual radius, the bend is estimated first
-   curve unknown, fewer marks visible                  ok with a slight bend assumed, the place is less exact
+   curve unknown, fewer marks visible                  ok with a slight bend assumed, the place is less exact.
+                                                       A strong curve from close up may need a third mark
    other bright areas                                  rejected, they are no L or do not fit the pose
    only other bright areas                             none
    empty or dark image                                 dark
@@ -84,6 +85,7 @@ export class MarkFinder {
       this.older = null;
       return null;
     }
+    // For the next images, in case this hit has too few marks to measure the bend
     this.guess = hit.pose[6];
     hit = this.learnBend(hit);
     // Only two poses shortly after each other tell a movement
