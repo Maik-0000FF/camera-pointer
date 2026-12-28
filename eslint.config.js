@@ -21,11 +21,16 @@ const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
     'indexedDB',
     'caches',
     'cookieStore',
+    'MediaRecorder',
+    'showSaveFilePicker',
   ],
-  FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', ...FORBIDDEN_GLOBALS];
+  FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', 'captureStream', 'clipboard', ...FORBIDDEN_GLOBALS];
+
+// Their names are common words, so they are only forbidden together with their object
+const FORBIDDEN_CALLS = [['navigator', 'share'], ...['window', 'globalThis', 'self'].map(object => [object, 'open'])];
 
 // Also searched for in the pages of the examples, see tests/browser.test.js
-export const FORBIDDEN = FORBIDDEN_MEMBERS;
+export const FORBIDDEN = [...FORBIDDEN_MEMBERS, ...FORBIDDEN_CALLS.map(call => call.join('\\.'))];
 
 export default [
   // Built files and local notes are listed only there
@@ -50,8 +55,12 @@ export default [
     languageOptions: { globals: { ...globals.browser, __VERSION__: 'readonly' } },
     rules: {
       'no-console': 'error',
-      'no-restricted-globals': ['error', ...FORBIDDEN_GLOBALS.map(name => ({ name, message: PRIVACY }))],
-      'no-restricted-properties': ['error', ...FORBIDDEN_MEMBERS.map(property => ({ property, message: PRIVACY }))],
+      'no-restricted-globals': ['error', ...[...FORBIDDEN_GLOBALS, 'open'].map(name => ({ name, message: PRIVACY }))],
+      'no-restricted-properties': [
+        'error',
+        ...FORBIDDEN_MEMBERS.map(property => ({ property, message: PRIVACY })),
+        ...FORBIDDEN_CALLS.map(([object, property]) => ({ object, property, message: PRIVACY })),
+      ],
     },
   },
   { files: ['build.js', 'eslint.config.js', 'tests/**/*.js'], languageOptions: { globals: { ...globals.node } } },

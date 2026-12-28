@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import { DOTS, IMAGE } from '../config.js';
-import { sample } from '../detect/image.js';
-import { distance, lookAt, projector, skewed, unskew } from '../pose/geometry.js';
+import { median, sample } from '../detect/image.js';
+import { NO_SKEW, distance, lookAt, projector, skewed, unskew } from '../pose/geometry.js';
 
-const PASSES = 3;
 const TURNS = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
 
 export const dotPlaces = half => DOTS.places.map(([x, y]) => ({ x: x * half.x, y: y * half.y }));
@@ -16,14 +15,13 @@ export const dotRadius = (width, height) => DOTS.radius * Math.min(width, height
 export function findDot({ pose, skew, gray, cam }, half, dot, radius) {
   const w = cam.cx * 2,
     h = cam.cy * 2,
-    project = skewed(projector(pose, cam, half.x), cam, skew || [0, 0]),
+    project = skewed(projector(pose, cam, half.x), cam, skew || NO_SKEW),
     at = project(dot.x, dot.y),
     r = distance(at, project(dot.x + radius, dot.y));
   if (!(r > 1)) return null;
   let { x: cx, y: cy } = at;
-  for (let pass = 0; pass < PASSES; pass++) {
-    // The first pass looks further, the dot may be next to its expected place
-    const reach = r * (pass ? 1.9 : 2.2) + 1,
+  for (let pass = 0; pass < DOTS.passes; pass++) {
+    const reach = r * (pass ? DOTS.reach : DOTS.reachFirst) + 1,
       x0 = Math.floor(cx - reach),
       x1 = Math.ceil(cx + reach),
       y0 = Math.floor(cy - reach),
@@ -37,7 +35,7 @@ export function findDot({ pose, skew, gray, cam }, half, dot, radius) {
         peak = Math.max(peak, gray[y * w + x]);
       }
     if (peak - low < IMAGE.edgeContrast) return null;
-    const base = low + (peak - low) * 0.25;
+    const base = low + (peak - low) * DOTS.floor;
     let sum = 0,
       sx = 0,
       sy = 0;
@@ -93,9 +91,8 @@ export function checkPose(found, half, dots, radius) {
     offs.push(off);
     if (off <= radius * DOTS.maxOff) fits++;
   }
-  offs.sort((a, b) => a - b);
   return {
-    off: offs.length ? offs[offs.length >> 1] : null,
+    off: offs.length ? median(offs) : null,
     verdict: due < DOTS.minDue ? 'open' : fits >= due * DOTS.good ? 'good' : 'wrong',
   };
 }

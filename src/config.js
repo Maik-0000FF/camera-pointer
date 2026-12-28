@@ -37,6 +37,7 @@ export const TRACK = {
   samples: 14, // points along each arm
   ends: [0.3, 0.5, 0.7], // points across the end of an arm
   span: [0.04, 0.96], // measured part of an arm
+  normalStep: 0.02, // from an edge to the point that gives its normal, as a share of half the screen width
   reach: [40, 14, 5], // search distances, one pass each
   reachFound: [24, 10, 5], // the same after a search
   border: 3, // points closer to the edge of the image are ignored
@@ -52,6 +53,7 @@ export const TRACK = {
 // Search: L-shaped areas in the whole picture
 export const SEARCH = {
   minArea: 8, // smallest extent in the reduced image
+  minHeight: 0.5, // smallest height as a share of it
   areaRatio: 1.8, // allowed deviation of the area from that of a mark
   armRatio: 1.8, // allowed deviation of the ratio of the arms
   openMin: 0.95,
@@ -65,6 +67,7 @@ export const SEARCH = {
   maxPairs: 80,
   maxMoves: 6,
   minMarks: 2, // needed without any known pose
+  roughError: 2, // allowed error of a pose from corner points relative to POSE.maxError
   budgetMs: 14, // no further attempt starts after this time
   goodError: 1, // with all marks and at most this error the search stops
 };
@@ -89,6 +92,7 @@ export const POSE = {
   soloDepth: 1.15,
   soloTurn: 0.25,
   soloError: 1.4, // stricter limits when only one mark is visible
+  rollStep: 0.05, // from the center to the points that give the roll, as a share of half the screen width
 };
 
 // Brightness of the marks while the camera controls the exposure
@@ -147,6 +151,10 @@ export const DOTS = {
   maxOff: 2.3, // accepted distance from the expected place in radii
   minDue: 2,
   good: 0.6, // share of the expected dots that must fit
+  passes: 3, // how often a dot is measured, each time around the place found before
+  reachFirst: 2.2, // measured surroundings in the first pass in radii, the dot may be next to its expected place
+  reach: 1.9, // the same in the other passes
+  floor: 0.25, // from here light counts, between the darkest and the brightest level
   // share of half the width and half the height of the screen
   places: [
     ...[-0.675, 0.675].flatMap(y => [-0.588, -0.245, 0.245, 0.588].map(x => [x, y])),
@@ -155,7 +163,28 @@ export const DOTS = {
   ],
 };
 
+// Least squares, see pose/solve.js and calibrate/lens.js
+export const SOLVE = {
+  step: 0.01, // change that shows how the errors react, as a share of the scale
+  turn: 0.01, // scale of a rotation in rad
+  move: 0.01, // scale of a shift as a share of half the screen width
+  bend: 0.01, // scale of the bend
+  skew: 1, // scale of the row skew in pixels
+  fov: 1, // scale of the field of view in degrees
+  k1: 0.01, // scale of the distortion
+  pivotMin: 1e-12, // smaller ones mean that the equations break down
+  damp: 1e-3, // damping at the start
+  dampLess: 5, // divisor after a step that helped
+  dampMore: 8, // factor after one that did not
+  dampMin: 1e-9,
+  dampMax: 1e6, // from here no further step will help
+  gainMin: 1e-7, // relative gain that ends the calculation
+  probe: [0.05, 0.001, 0.001], // changes of field of view, distortion and bend that show the uncertainty
+  brokenError: 10, // error of an image without a pose relative to LENS.maxError
+};
+
 export const MM_PER_INCH = 25.4;
+export const SECOND = 1000; // ms
 
 // Given to the page, so nobody can change the library through them
 for (const o of [MARKS, LENS, LENS.fov]) Object.freeze(o);

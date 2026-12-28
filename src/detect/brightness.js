@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { BRIGHTNESS } from '../config.js';
+import { BRIGHTNESS, SECOND } from '../config.js';
 
 /* While the camera controls the exposure, white marks bleed in front of dark content. They are then drawn darker.
    State of the detection              Marks in the camera image    Step
@@ -29,14 +29,14 @@ export class BrightnessControl {
   }
   // Marks that are not drawn cannot be found: keep the level, and count the time without them anew. now in ms
   rest(now) {
-    this.okAt = now / 1000;
+    this.okAt = now / SECOND;
     this.okSince = null;
   }
   // now in ms
   update(state, light, glare, now) {
     const K = BRIGHTNESS,
       last = K.levels.length - 1,
-      s = now / 1000;
+      s = now / SECOND;
     let next = this.step;
     if (this.okAt === -Infinity) this.okAt = s;
     if (state === 'ok') {

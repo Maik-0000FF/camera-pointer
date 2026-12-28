@@ -758,6 +758,6 @@ test('nothing is stored and nothing is sent', () => {
     );
   assert.ok(files.length > 10);
   // The same list as for the lint rules, which do not see the pages of the examples
-  const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])`);
+  const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])|(?<![\\w.-])open\\(`);
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8').replace(/^\s*(\/\/|<!--).*$/gm, ''), forbidden, f);
 });

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { IMAGE } from '../config.js';
+import { IMAGE, SEARCH } from '../config.js';
+
+export const median = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 export function toGray({ data, w, h }) {
   const n = w * h,
@@ -113,6 +115,6 @@ export function brightAreas({ s, sw: w, sh: h }, threshold, least) {
       if (diff < a.best[3]) [a.best[3], a.q[3]] = [diff, { x, y }];
     }
   return [...areas.values()]
-    .filter(a => a.x1 - a.x0 >= least && a.y1 - a.y0 >= least * 0.5)
+    .filter(a => a.x1 - a.x0 >= least && a.y1 - a.y0 >= least * SEARCH.minHeight)
     .map(({ n, x0, x1, y0, y1, q }) => ({ n, q, edge: !x0 || !y0 || x1 === w - 1 || y1 === h - 1 }));
 }

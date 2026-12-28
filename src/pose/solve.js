@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { POSE } from '../config.js';
+import { POSE, SOLVE } from '../config.js';
 import { projector, skewed } from './geometry.js';
 
 /* Damped least squares. Changes the entries of start listed in free until errors(values) is as small as possible.
@@ -12,12 +12,12 @@ export function minimize(errors, start, scale, free, rounds, limit = () => {}) {
   let P = [...start],
     r = errors(P),
     c = cost(r),
-    damp = 1e-3;
+    damp = SOLVE.damp;
   for (let round = 0; round < rounds; round++) {
     const J = free.map(i => {
         const q = [...P];
-        q[i] += scale[i] * 0.01;
-        return errors(q).map((v, k) => (v - r[k]) / 0.01);
+        q[i] += scale[i] * SOLVE.step;
+        return errors(q).map((v, k) => (v - r[k]) / SOLVE.step);
       }),
       A = J.map((a, i) => [
         ...J.map((b, j) => a.reduce((sum, v, k) => sum + v * b[k], 0) * (i === j ? 1 + damp : 1)),
@@ -27,7 +27,7 @@ export function minimize(errors, start, scale, free, rounds, limit = () => {}) {
       let m = i;
       for (let j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[m][i])) m = j;
       [A[i], A[m]] = [A[m], A[i]];
-      if (!(Math.abs(A[i][i]) > 1e-12)) return null;
+      if (!(Math.abs(A[i][i]) > SOLVE.pivotMin)) return null;
       for (let j = 0; j < n; j++)
         if (j !== i) {
           const f = A[j][i] / A[i][i];
@@ -44,11 +44,11 @@ export function minimize(errors, start, scale, free, rounds, limit = () => {}) {
       P = next;
       r = e;
       c = better;
-      damp = Math.max(1e-9, damp / 5);
-      if (gain < 1e-7 * (1 + c)) break;
+      damp = Math.max(SOLVE.dampMin, damp / SOLVE.dampLess);
+      if (gain < SOLVE.gainMin * (1 + c)) break;
     } else {
-      damp *= 8;
-      if (damp > 1e6) break;
+      damp *= SOLVE.dampMore;
+      if (damp > SOLVE.dampMax) break;
     }
   }
   return { values: P, error: Math.sqrt(c / r.length) };
@@ -58,8 +58,9 @@ export function minimize(errors, start, scale, free, rounds, limit = () => {}) {
    bend null: estimated as well. skew null: no row skew, otherwise the start value of its estimate. pull: hold at the start pose
    error covers the residuals only */
 export function solvePose(residuals, { halfWidth, cam, start, bend, rounds = POSE.rounds, skew = null, pull = 0 }) {
-  const unit = halfWidth * 0.01,
-    scale = [0.01, 0.01, 0.01, unit, unit, unit, 0.01, 1, 1],
+  const { turn } = SOLVE,
+    unit = halfWidth * SOLVE.move,
+    scale = [turn, turn, turn, unit, unit, unit, SOLVE.bend, SOLVE.skew, SOLVE.skew],
     from = [...start.slice(0, 6), bend === null ? start[6] : bend, ...(skew || [])],
     free = [0, 1, 2, 3, 4, 5, ...(bend === null ? [6] : []), ...(skew ? [7, 8] : [])],
     off = p => {
