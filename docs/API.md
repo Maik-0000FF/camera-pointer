@@ -39,7 +39,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | Member | Meaning |
 |---|---|
-| `start()` | Asks for the camera. Rejects when it cannot be started. A second call shares the result of a start that is not done yet. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
+| `start()` | Asks for the camera. Rejects when it cannot be started. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
 | `stop()` | Camera off. Ends a calibration and turns `check()` off |
 | `drawMarks()` | Draws the marks. Call it in every frame, after your own content. In a pause you can leave it out, the marks keep their brightness. A `clip()` that is active cuts the marks as well |
 | `position(now)` | Where the camera points, or `null` while the marks are not detected, see below. `now` is a time like `performance.now()`, by default the present |
@@ -92,7 +92,7 @@ A change of the size of the canvas starts the measurement again. The calculation
 | `state` | Meaning |
 |---|---|
 | `off` | The camera is off |
-| `starting` | Waiting for the camera and its first image |
+| `starting` | Waiting for the camera, then up to a second for its first image |
 | `ok` | The marks are detected |
 | `none` | No marks in the image, or the camera has delivered none for a second |
 | `cut` | Only one mark in the image, not enough to begin |

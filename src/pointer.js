@@ -244,8 +244,9 @@ export function createPointer(options) {
     if (own !== run) return;
     detector = new Detector();
     try {
-      await camera.start(onImage, onEnd);
+      await camera.start(onImage, onEnd, watchSilence);
     } catch (e) {
+      clearTimeout(silence);
       detector.end();
       setState('off');
       throw e;

@@ -7,6 +7,13 @@ SPDX-License-Identifier: MIT
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version may change the interface.
 
+## [Unreleased]
+
+### Fixed
+
+- The state becomes `none` when the camera never delivers an image, before it stayed `starting`. The examples say so while they wait
+- The function returned by `on()` returns nothing, as its type says
+
 ## [0.1.0] - 2026-12-23
 
 First version.

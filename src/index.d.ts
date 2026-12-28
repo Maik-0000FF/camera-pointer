@@ -137,7 +137,7 @@ export interface Pointer {
   readonly center: Center;
   /**
    * Asks for the camera. Rejects when it cannot be started, resolves with the state 'off' when it was stopped meanwhile.
-   * A second call shares the result of a start that is not done yet
+   * A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is 'none' then
    */
   start(): Promise<void>;
   stop(): void;

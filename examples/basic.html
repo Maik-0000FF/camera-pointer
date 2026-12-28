@@ -41,6 +41,8 @@ const canvas = document.getElementById('view'),
 // What a user can do about the most common errors
 const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
 const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
+// While start() waits, 'none' means that no image has come yet. Later it also means that the marks are not detected
+const NO_IMAGE = 'The camera delivers no image. Check its cover or privacy switch and close other programs that use it.';
 function draw() {
   if (pointer.state === 'off') return;
   const ratio = devicePixelRatio;
@@ -73,6 +75,7 @@ pointer.on('ended', () => {
 button.addEventListener('click', async () => {
   button.disabled = true;
   note.textContent = '';
+  const off = pointer.on('state', state => state === 'none' && (note.textContent = NO_IMAGE));
   try {
     await pointer.start();
     if (pointer.state !== 'off') {
@@ -81,6 +84,8 @@ button.addEventListener('click', async () => {
     }
   } catch (e) {
     note.textContent = helpFor(e);
+  } finally {
+    off();
   }
   button.disabled = false;
 });
