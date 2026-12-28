@@ -387,7 +387,9 @@ export function createPointer(options) {
       if (!EVENTS.includes(event)) throw new RangeError(`camera-pointer: unknown event ${event}`);
       if (typeof listener !== 'function') throw new TypeError('camera-pointer: listener is not a function');
       listeners[event].add(listener);
-      return () => listeners[event].delete(listener);
+      return () => {
+        listeners[event].delete(listener);
+      };
     },
   };
 }
