@@ -9,6 +9,7 @@ const HELP = {
   NotFoundError: 'No camera was found.',
   NotReadableError: 'Another program is using the camera.',
   NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.',
+  RangeError: 'The diagonal and the radius do not fit together. Check both values.',
 };
 export const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
 export const GONE = 'The camera is gone. Plug it in and start again.';

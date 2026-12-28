@@ -40,7 +40,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | Member | Meaning |
 |---|---|
-| `start()` | Asks for the camera. Rejects when it cannot be started. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
+| `start()` | Asks for the camera. Rejects when it cannot be started. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
 | `stop()` | Camera off. Ends a calibration and turns `check()` off |
 | `drawMarks()` | Draws the marks. Call it in every frame, after your own content. In a pause you can leave it out, the marks keep their brightness. A `clip()` that is active cuts the marks as well |
 | `position(now)` | Where the camera points, or `null` while the marks are not detected, see below. `now` is a time like `performance.now()`, by default the present |
@@ -79,7 +79,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | `result` | Meaning |
 |---|---|
-| `ok` | Done, with `fov`, `k1`, `curve` and the uncertainty `sigma` in degrees. The pointer already uses the values |
+| `ok` | Done, with `fov`, `k1`, `curve`, the uncertainty `sigma` in degrees and `error` in image pixels. The pointer already uses the values |
 | `flat` | The directions were too similar, move further to the sides |
 | `poor` | The dots do not fit together, check the diagonal and the radius. With `error` in image pixels |
 | `vague` | The field of view is still uncertain, measure from steeper angles. With `fov`, `k1`, `sigma` and `error` |
