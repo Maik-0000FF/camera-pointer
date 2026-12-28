@@ -15,6 +15,7 @@ import { createPointer, LENS, MARKS, VERSION } from './camera-pointer.mjs';
 - [States](#states)
 - [Keeping values](#keeping-values)
 - [Constants](#constants)
+- [Content Security Policy](#content-security-policy)
 
 ## Options
 
@@ -27,8 +28,8 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `canvas` | The canvas for the marks. It should fill the screen | needed |
 | `screen.inch` | Diagonal of the visible area in inches | needed |
 | `screen.curve` | Radius of a curved screen in mm, at least half the diagonal. `0` for flat, `null` to estimate it | `0` |
-| `camera.fov` | Horizontal field of view in degrees | `70` |
-| `camera.k1` | Distortion of the lens, from a calibration | `0` |
+| `camera.fov` | Horizontal field of view in degrees, more than 35 and less than 120 | `70` |
+| `camera.k1` | Distortion of the lens, from a calibration. More than -0.4 and less than 0.4 | `0` |
 | `camera.exposure` | `'auto'`: the library sets it where it can. `'fixed'`: you have set it outside of the page | `'auto'` |
 | `camera.exposureMs` | Wanted exposure time for `'auto'` in ms | `8` |
 | `camera.center` | From an earlier `pointer.center` | center of the image |
@@ -120,7 +121,7 @@ The library stores nothing itself.
 - `VERSION`: the version of the built files, helpful in bug reports. `'source'` when the source is used directly.
 - `LENS`: the limits of the calibration, for showing its progress. `minFrames` and `minSide` are the images needed in total and from each side, `fov` the smallest and largest field of view.
 
-Both are read only.
+`MARKS` and `LENS` are read only.
 
 ## Content Security Policy
 
