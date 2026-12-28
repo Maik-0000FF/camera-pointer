@@ -34,7 +34,8 @@ const PLACES = [
                                                        A strong curve from close up may need a third mark
    other bright areas                                  rejected, they are no L or do not fit the pose
    only other bright areas                             none
-   image gets darker or brighter                       tracking goes on, the threshold for the edges follows
+   image gets darker                                   tracking goes on, the threshold for the edges sinks as well
+   image gets brighter, or flickers                    tracking goes on, the threshold stays
    empty or dark image                                 dark
    overexposed image                                   bright
    camera rolled by more than about 40 degrees         not supported. Upside down it passes for upright, the marks look the same then */
@@ -96,8 +97,9 @@ export class MarkFinder {
     this.lastAt = now;
     this.state = 'ok';
     this.light = this.brightness(hit);
-    // The camera may change its exposure while the marks are tracked
-    if (this.light !== null) this.white = this.light;
+    // The camera may change its exposure while the marks are tracked. The threshold only sinks: after a bright image or a reflection
+    // it would be too high for the next one. A search sets it anew
+    if (this.light !== null) this.white = Math.min(this.white, this.light);
     return { pose: hit.pose, skew: hit.skew, error: hit.error, count: hit.count, light: this.light, gray: this.g, cam: this.cam };
   }
   skewNow() {
