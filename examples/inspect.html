@@ -91,6 +91,8 @@ import { LENS, createPointer } from '../src/index.js';
 // What a user can do about the most common errors
 const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
 const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
+// While start() waits, 'none' means that no image has come yet. Later it also means that the marks are not detected
+const NO_IMAGE = 'The camera delivers no image. Check its cover or privacy switch and close other programs that use it.';
 const COLOR = { ground: '#000', grid: '#17202c', axis: '#2b3a4e', ring: '#33475f', label: '#7f90a8', screen: '#d5dde8', lens: '#7dd3fc', aim: '#ec4899', mark: '#22c55e', good: '#22c55e', fair: '#fbbf24', bad: '#f87171' };
 // Lengths on the test pattern in mm. Limits of the error for green and yellow, arrows are drawn so many times longer than the error
 const PATTERN = { grid: 50, rings: [25, 50, 100, 150], good: 0.5, fair: 1.5, magnify: 20 };
@@ -301,15 +303,19 @@ form.addEventListener('submit', async event => {
   note.textContent = '';
   errors = [];
   started.smoothing = Number(byId('smoothing').value);
+  const off = started.on('state', state => state === 'none' && (note.textContent = NO_IMAGE));
   try {
     await started.start();
     if (started.state === 'off') return;
+    note.textContent = '';
     pointer = started;
     useTools(true);
     pointer.check();
     draw();
   } catch (e) {
     end(helpFor(e));
+  } finally {
+    off();
   }
 });
 byId('calibrate').addEventListener('click', () => {

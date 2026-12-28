@@ -92,7 +92,7 @@ A change of the size of the canvas starts the measurement again. The calculation
 | `state` | Meaning |
 |---|---|
 | `off` | The camera is off |
-| `starting` | Waiting for the camera and its first image |
+| `starting` | Waiting for the camera, then up to a second for its first image |
 | `ok` | The marks are detected |
 | `none` | No marks in the image, or the camera has delivered none for a second |
 | `cut` | Only one mark in the image, not enough to begin |
