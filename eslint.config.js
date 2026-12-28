@@ -27,7 +27,7 @@ const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
   FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', 'captureStream', 'clipboard', ...FORBIDDEN_GLOBALS];
 
 // Their names are common words, so they are only forbidden together with their object
-const FORBIDDEN_CALLS = [['navigator', 'share'], ...['window', 'globalThis', 'self'].map(object => [object, 'open'])];
+const FORBIDDEN_CALLS = [['navigator', 'share'], ...['window', 'globalThis', 'self', 'top', 'parent'].map(object => [object, 'open'])];
 
 // Also searched for in the pages of the examples, see tests/browser.test.js
 export const FORBIDDEN = [...FORBIDDEN_MEMBERS, ...FORBIDDEN_CALLS.map(call => call.join('\\.'))];

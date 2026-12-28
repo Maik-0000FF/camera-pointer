@@ -44,6 +44,11 @@ export const TRACK = {
   white: 0.5, // threshold as a share of the brightest level
   bandMin: 0.5,
   bandMax: 1.7, // accepted width of an arm relative to the expected one
+  // The next four are pixels of the image as it is, they do not scale with its width
+  bandLess: 1,
+  bandMore: 1.5, // the width may be off by so much in addition
+  bandBeyond: 2, // so far beyond bandMax the other edge of an arm is looked for
+  scanStep: 0.5, // between two places where the brightness across an edge is read
   share: 0.5, // share of the visible points that must be found
   minPoints: 3, // per edge
   outlier: 0.35, // allowed distance from the median of an edge as a share of the search distance
