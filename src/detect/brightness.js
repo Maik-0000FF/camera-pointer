@@ -10,7 +10,7 @@ import { BRIGHTNESS } from '../config.js';
    ok, next step is avoided            from low on                  stays
    ok, not that long yet               from low on, also bleeding   stays
    lost                                bright or much glare         one darker after lostFor s, the old step is avoided for avoidFor s,
-                                                                    from the bottom it starts at the top again
+                                                                    from the bottom it starts at the top again, without avoiding
    lost                                otherwise                    one brighter after lostFor s, from the top it starts at the bottom again
    marks not drawn, for example in a pause       any                          stays, see rest
    At most one step every waitFor s, the camera needs time to adapt. level: share of the full luminance */
