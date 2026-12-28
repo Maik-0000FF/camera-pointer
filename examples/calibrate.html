@@ -97,7 +97,7 @@ form.addEventListener('submit', async event => {
     // Some browsers have no fullscreen for pages, it works without as well
     await document.documentElement.requestFullscreen?.().catch(() => {});
     await pointer.start();
-    if (pointer?.state !== 'starting' && pointer?.state !== 'ok') return;
+    if (!pointer || pointer.state === 'off') return;
     pointer.calibrate();
     draw();
   } catch (e) {

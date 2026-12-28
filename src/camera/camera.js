@@ -19,14 +19,16 @@ export class Camera {
   }
   /* onImage(image, now) is called for every new image. image.pixels() reads it at once, which blocks the page for some milliseconds,
      image.bitmap() returns a promise of an ImageBitmap that a worker can read instead.
+     onOpen() is called once the camera is on and its first image is awaited.
      Situation                                               start()      Afterwards
      camera delivers                                         resolves     onImage for every image
      no camera, no permission, video does not play           rejects      camera off
+     camera is on but delivers no image                      may wait     camera on, onOpen was called
      stop() before start() is done                           resolves     camera off, also when a later step fails
      stop() and a new start() while the first one waits      resolves     only the camera of the new start is on
      camera unplugged or permission withdrawn, also while    resolves     camera off, onEnd once
      it starts */
-  async start(onImage, onEnd = () => {}) {
+  async start(onImage, onEnd = () => {}, onOpen = () => {}) {
     const run = ++this.run,
       current = () => run === this.run;
     try {
@@ -68,6 +70,8 @@ export class Camera {
       // Browsers signal new images reliably only for videos that are part of the page
       v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
       document.body.append(v);
+      // Browsers may wait for the first image in play()
+      onOpen();
       await v.play();
       if (current()) this.watch(run, onImage);
     } catch (e) {

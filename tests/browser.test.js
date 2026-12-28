@@ -445,6 +445,33 @@ test('pointer: frozen camera and stop() during a calibration', async t => {
   pointer.stop();
   assert.deepEqual(seen, ['starting', 'none', 'calibration stopped', 'off']);
 });
+// The camera is on, but its first image does not come
+for (const [name, playing, state] of [
+  ['the video waits for it', null, 'none'],
+  ['the video plays already', [], 'none'],
+  ['the video does not play', [new Error('broken')], 'off'],
+])
+  test(`pointer: no first image, ${name}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = page(t),
+      pointer = running(),
+      started = pointer.start().catch(e => e.message);
+    for (const s of STEPS.slice(0, -1)) await p.go(s);
+    if (playing) {
+      await p.go('play', ...playing);
+      assert.equal(await started, playing[0]?.message);
+    }
+    t.mock.timers.tick(CAMERA.silentMs - 1);
+    assert.equal(pointer.state, playing?.length ? 'off' : 'starting');
+    t.mock.timers.tick(1);
+    assert.equal(pointer.state, state);
+    pointer.stop();
+    if (!playing) await p.go('play', new Error('aborted'));
+    await started;
+    t.mock.timers.tick(CAMERA.silentMs + CAMERA.restoreMs);
+    assert.equal(pointer.state, 'off');
+    assert.deepEqual(p.left, NOTHING);
+  });
 test('camera: a page without access to cameras gets a clear error', async () => {
   await assert.rejects(
     new Camera().start(() => {}),
