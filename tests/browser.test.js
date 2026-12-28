@@ -13,6 +13,7 @@ import { FORBIDDEN } from '../eslint.config.js';
 import { GONE, helpFor, start } from '../examples/shared.js';
 import { drawDots, drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
+import { camOf, poseAt } from './scene.js';
 
 function track({
   modes = ['manual', 'continuous'],
@@ -603,9 +604,12 @@ function imagesPage(t) {
   const p = page(t),
     { createElement } = globalThis.document,
     sent = [];
-  let next = null;
+  let next = null,
+    found = null;
   globalThis.Worker.prototype.postMessage = function (m) {
-    sent.push(() => this.onmessage({ data: { id: m.id, result: { found: null, state: 'none', light: null, glare: 0, bend: 0, ms: 5 } } }));
+    sent.push(() =>
+      this.onmessage({ data: { id: m.id, result: { found, state: found ? 'ok' : 'none', light: null, glare: 0, bend: 0, ms: 5 } } }),
+    );
   };
   globalThis.document.createElement = tag =>
     tag === 'canvas'
@@ -621,7 +625,8 @@ function imagesPage(t) {
   return {
     p,
     pointer,
-    image: () => {
+    image: (seen = null) => {
+      found = seen;
       next();
       sent.pop()();
     },
@@ -638,8 +643,10 @@ test('pointer: no more images, stats and a calibration say so', async t => {
   pointer.on('calibration', e => seen.push([e.result, e.side, pointer.state]));
   image();
   await new Promise(r => setImmediate(r));
-  image();
+  image({ pose: poseAt(900, 0, 0, [0, 20, 0]), skew: null, error: 0, count: 4, cam: camOf(), gray: new Float32Array(1) });
   assert.ok(pointer.stats.ms > 0 && pointer.stats.fps > 0);
+  // The camera stood beside the screen
+  assert.ok(seen.at(-1)[1] !== null);
   seen.length = 0;
   t.mock.timers.tick(CAMERA.silentMs);
   assert.deepEqual([pointer.stats.fps, pointer.stats.ms], [0, 0]);
