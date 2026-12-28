@@ -58,8 +58,10 @@ export class BrightnessControl {
     this.changedAt = s;
   }
 }
-// Screens work with a gamma curve: luminance from 0 to 1 as a gray color
+// Screens work with a gamma curve: luminance from 0 to 1 as a gray value from 0 to 255
+export const grayValue = level => Math.round(255 * level ** (1 / BRIGHTNESS.gamma));
+// The same as a color
 export function grayOf(level) {
-  const v = Math.round(255 * level ** (1 / BRIGHTNESS.gamma));
+  const v = grayValue(level);
   return `rgb(${v}, ${v}, ${v})`;
 }

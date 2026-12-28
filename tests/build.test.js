@@ -14,7 +14,7 @@ import { MarkFinder } from '../src/detect/finder.js';
 import { layoutOf, picture, poseAt } from './scene.js';
 
 const NAME = 'camera-pointer',
-  EXPORTS = ['LENS', 'MARKS', 'VERSION', 'createPointer'];
+  EXPORTS = ['DOT_RADIUS', 'LENS', 'MARKS', 'VERSION', 'createPointer'];
 let folder;
 before(() => {
   folder = mkdtempSync(path.join(tmpdir(), `${NAME}-`));

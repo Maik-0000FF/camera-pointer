@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ## [Unreleased]
 
+### Added
+
+- `DOT_RADIUS`, the radius of the dots of the calibration, for drawing around them
+- `pointer.backgroundGray`, the gray value of `pointer.background` as a number
+
 ### Fixed
 
 - The state becomes `none` when the camera never delivers an image, before it stayed `starting`. The examples say so while they wait
