@@ -58,6 +58,15 @@ for (const [name, step, calls, expected] of [
     ],
     LAST,
   ],
+  [
+    'loss with glare at the darkest step: from the top again',
+    LAST,
+    [
+      ['ok', 180, 0, 0],
+      ['bright', null, 0.5, 1200],
+    ],
+    0,
+  ],
 ])
   test(name, () => {
     const c = new BrightnessControl();

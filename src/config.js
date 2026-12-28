@@ -79,7 +79,7 @@ export const POSE = {
   bendFlat: 1e-6, // below this the screen counts as flat in the equations
   bendSmall: 0.03, // below this it is reported as flat
   bendRate: 0.15, // share of a new estimate of the bend
-  bendMarks: 4, // marks needed to estimate the bend
+  bendMarks: 3, // marks needed to estimate the bend
   facing: 0.5, // cosine of the steepest view of the screen
   recentFor: 3, // seconds in which tracking continues from the last pose
   freshFor: 0.5, // seconds in which the last pose limits the next one

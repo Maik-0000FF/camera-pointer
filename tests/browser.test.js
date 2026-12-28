@@ -5,22 +5,29 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { createPointer } from '../src/index.js';
+import { DOT_RADIUS, createPointer } from '../src/index.js';
 import { Camera } from '../src/camera/camera.js';
-import { fixExposure, restoreExposure } from '../src/camera/exposure.js';
+import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
 import { CAMERA, LENS } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
-import { drawMarks } from '../src/draw.js';
+import { GONE, helpFor, start } from '../examples/shared.js';
+import { drawDots, drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 
-function track({ modes = ['manual', 'continuous'], range = { min: 3, max: 2047, step: 1 }, obeys = true, throws = false } = {}) {
+function track({
+  modes = ['manual', 'continuous'],
+  range = { min: 3, max: 2047, step: 1 },
+  obeys = true,
+  throws = false,
+  rounds = v => v,
+} = {}) {
   const now = { exposureMode: 'continuous', exposureTime: 300 };
   return {
     getCapabilities: () => ({ exposureMode: modes, exposureTime: range }),
     getSettings: () => now,
     applyConstraints: async ({ advanced: [c] }) => {
       if (throws) throw new Error('refused');
-      if (obeys) Object.assign(now, c);
+      if (obeys) Object.assign(now, c, c.exposureTime && { exposureTime: rounds(c.exposureTime) });
     },
   };
 }
@@ -31,11 +38,54 @@ for (const [name, given, expected] of [
   ['no exposure time', track({ range: null }), { result: 'unsupported' }],
   ['applied', track(), { result: 'fixed', ms: 8 }],
   ['shortest time of the camera is longer', track({ range: { min: 100, max: 2047, step: 1 } }), { result: 'fixed', ms: 10 }],
+  ['rounded', track({ rounds: v => v - 2 }), { result: 'fixed', ms: 7.8 }],
+  ['rounded to coarse steps', track({ range: { min: 50, max: 2000, step: 50 }, rounds: () => 100 }), { result: 'fixed', ms: 10 }],
+  ['another time than the wanted one', track({ rounds: v => v + 3 }), { result: 'refused' }],
   ['ignored', track({ obeys: false }), { result: 'refused' }],
   ['rejected', track({ throws: true }), { result: 'refused' }],
 ])
   test(`exposure: ${name}`, async () => assert.deepEqual(await fixExposure(given, 8), expected));
 
+// Row by row after the table of exposureOf in src/camera/exposure.js, the wanted time is 8 ms
+const AUTOMATIC = { exposureMode: 'continuous' },
+  RANGE = { min: 3, max: 2047, step: 1 };
+for (const [name, now, can, expected] of [
+  ['automatic', { exposureMode: 'continuous', exposureTime: 80 }, {}, 'same'],
+  ['manual with another time', { exposureMode: 'manual', exposureTime: 83 }, {}, 'same'],
+  ['manual without a time', { exposureMode: 'manual' }, {}, 'same'],
+  ['left behind', { exposureMode: 'manual', exposureTime: 80 }, {}, AUTOMATIC],
+  ['left behind and rounded', { exposureMode: 'manual', exposureTime: 78 }, {}, AUTOMATIC],
+  [
+    'left behind with coarse steps',
+    { exposureMode: 'manual', exposureTime: 100 },
+    { exposureTime: { min: 50, max: 2000, step: 50 } },
+    AUTOMATIC,
+  ],
+  [
+    'left behind at the shortest time',
+    { exposureMode: 'manual', exposureTime: 100 },
+    { exposureTime: { min: 100, max: 2047, step: 1 } },
+    AUTOMATIC,
+  ],
+  ['left behind at the longest time', { exposureMode: 'manual', exposureTime: 50 }, { exposureTime: { min: 3, max: 50 } }, AUTOMATIC],
+  ['left behind, no automatic mode', { exposureMode: 'manual', exposureTime: 80 }, { exposureMode: ['manual'] }, 'same'],
+  ['manual without a range', { exposureMode: 'manual', exposureTime: 80 }, { exposureTime: undefined }, 'same'],
+  ['no mode told', {}, {}, AUTOMATIC],
+  ['no mode told, no automatic mode', {}, { exposureMode: ['manual'] }, null],
+  ['no mode told, no manual mode', {}, { exposureMode: ['continuous'] }, null],
+  ['no mode told, no range', {}, { exposureTime: undefined }, null],
+])
+  test(`exposure before: ${name}`, () => {
+    const t = { getSettings: () => now, getCapabilities: () => ({ exposureMode: ['manual', 'continuous'], exposureTime: RANGE, ...can }) };
+    assert.deepEqual(exposureOf(t, 8), expected === 'same' ? { exposureTime: undefined, ...now } : expected);
+  });
+test('exposure before: browser without settings or capabilities', () => {
+  assert.equal(exposureOf({}, 8), null);
+  assert.deepEqual(exposureOf({ getSettings: () => ({ exposureMode: 'manual', exposureTime: 80 }) }, 8), {
+    exposureMode: 'manual',
+    exposureTime: 80,
+  });
+});
 test('exposure: when the time is refused the camera gets its automatic mode back', async () => {
   for (const reaction of ['rejects', 'ignores']) {
     const now = { exposureMode: 'continuous', exposureTime: 300 },
@@ -84,6 +134,9 @@ test('options are checked', () => {
   // Only an exposure the camera controls needs a bright background
   assert.match(make({ inch: 27 })().background, /^rgb/);
   assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().background, null);
+  const { background, backgroundGray: gray } = make({ inch: 27 })();
+  assert.equal(background, `rgb(${gray}, ${gray}, ${gray})`);
+  assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().backgroundGray, null);
   const p = createPointer({ canvas, screen: { inch: 27 }, smoothing: 0.2 });
   p.smoothing = 1;
   assert.equal(p.smoothing, 1);
@@ -294,7 +347,7 @@ test('pointer: a start after stop() does not share the stopped one', async t => 
 });
 /* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
    Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running */
-function settingsPage(t, { mode = 'continuous', time = 300, hangs = false } = {}) {
+function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true } = {}) {
   const p = page(t),
     now = { exposureMode: mode, exposureTime: time },
     { getUserMedia } = navigator.mediaDevices;
@@ -302,8 +355,8 @@ function settingsPage(t, { mode = 'continuous', time = 300, hangs = false } = {}
   navigator.mediaDevices.getUserMedia = async () => {
     const stream = await getUserMedia(),
       [camera] = stream.getVideoTracks();
-    camera.getSettings = () => ({ ...now });
-    camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min: 3, max: 2047 } });
+    camera.getSettings = () => (tells ? { ...now } : {});
+    camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min, max: 2047 } });
     camera.applyConstraints = async ({ advanced: [c] }) => {
       if (hangs && fixed) return new Promise(() => {});
       if (!camera.live) throw new Error('camera is off');
@@ -318,6 +371,7 @@ for (const [name, given, expected] of [
   ['automatic', {}, { exposureMode: 'continuous' }],
   ['manual with a time of its own', { mode: 'manual', time: 250 }, { exposureMode: 'manual', exposureTime: 250 }],
   ['left behind by a closed page', { mode: 'manual', time: 79 }, { exposureMode: 'continuous' }],
+  ['left behind by a closed page at its shortest time', { mode: 'manual', time: 100, min: 100 }, { exposureMode: 'continuous' }],
 ])
   test(`exposure: set back after stop(), before it was ${name}`, async t => {
     const { p, now, wait } = settingsPage(t, given),
@@ -325,12 +379,27 @@ for (const [name, given, expected] of [
       started = pointer.start();
     for (const s of ['permission', 'play']) await p.go(s);
     await started;
-    assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
+    assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: given.min ?? 80 }]);
     pointer.stop();
     await wait(10);
     for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
     assert.deepEqual(p.left, NOTHING);
   });
+test('exposure: set back after stop(), the browser does not tell the mode', async t => {
+  const { p, now, wait } = settingsPage(t, { tells: false }),
+    pointer = running(),
+    started = pointer.start();
+  for (const s of ['permission', 'play']) await p.go(s);
+  await started;
+  pointer.stop();
+  await wait(10);
+  assert.equal(now.exposureMode, 'continuous');
+  assert.deepEqual(p.left, NOTHING);
+});
+test('examples: a screen that the library refuses gets a hint', () => {
+  const refused = () => createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 49, curve: 500 } });
+  assert.throws(refused, e => /diagonal and the radius/.test(helpFor(e)));
+});
 test('exposure: a camera that does not answer is turned off all the same', async t => {
   const { p, wait } = settingsPage(t, { hangs: true }),
     pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),
@@ -383,6 +452,15 @@ for (const [when, steps] of [
     assert.deepEqual(p.left, NOTHING);
   });
 
+test('dots are drawn with the exported radius', () => {
+  const radii = new Set(),
+    ctx = new Proxy(
+      { canvas: { width: 1600, height: 900 }, arc: (x, y, r) => radii.add(r) },
+      { get: (o, key) => o[key] ?? (() => {}), set: () => true },
+    );
+  drawDots(ctx, 1600, 900, 1);
+  assert.equal(Math.min(...radii), DOT_RADIUS * 900);
+});
 test('marks are drawn without the filter and the shadow of the page', () => {
   const kept = { filter: 'blur(4px)', shadowColor: 'red' },
     seen = new Set(),
@@ -445,6 +523,78 @@ test('pointer: frozen camera and stop() during a calibration', async t => {
   pointer.stop();
   assert.deepEqual(seen, ['starting', 'none', 'calibration stopped', 'off']);
 });
+// The camera is on, but its first image does not come
+for (const [name, playing, state] of [
+  ['the video waits for it', null, 'none'],
+  ['the video plays already', [], 'none'],
+  ['the video does not play', [new Error('broken')], 'off'],
+])
+  test(`pointer: no first image, ${name}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = page(t),
+      pointer = running(),
+      started = pointer.start().catch(e => e.message);
+    for (const s of STEPS.slice(0, -1)) await p.go(s);
+    if (playing) {
+      await p.go('play', ...playing);
+      assert.equal(await started, playing[0]?.message);
+    }
+    t.mock.timers.tick(CAMERA.silentMs - 1);
+    assert.equal(pointer.state, playing?.length ? 'off' : 'starting');
+    t.mock.timers.tick(1);
+    assert.equal(pointer.state, state);
+    pointer.stop();
+    if (!playing) await p.go('play', new Error('aborted'));
+    await started;
+    t.mock.timers.tick(CAMERA.silentMs + CAMERA.restoreMs);
+    assert.equal(pointer.state, 'off');
+    assert.deepEqual(p.left, NOTHING);
+  });
+/* start() of the examples, with the text the page shows
+   Situation                            While waiting    Afterwards
+   images come in time                  empty            empty
+   first image comes late               hint             empty
+   camera unplugged while it waits      hint             what the page says about it
+   video does not play                  hint             rejects, the page says why
+   In all of them the hint does not come back later */
+const HINT = /delivers no image/;
+for (const [name, late, act, after] of [
+  ['images come in time', false, p => p.go('play'), /^$/],
+  ['first image comes late', true, p => p.go('play'), /^$/],
+  [
+    'camera unplugged while it waits',
+    true,
+    p => {
+      p.streams[0].dispatchEvent(new Event('ended'));
+      return p.go('play', new Error('aborted'));
+    },
+    new RegExp(`^${GONE}$`),
+  ],
+  ['video does not play', true, p => p.go('play', new Error('broken')), /^broken$/],
+])
+  test(`examples: ${name}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = page(t),
+      pointer = running(),
+      note = { textContent: '' };
+    pointer.on('ended', () => (note.textContent = GONE));
+    const started = start(pointer, note).catch(e => (note.textContent = e.message));
+    for (const s of STEPS.slice(0, -1)) await p.go(s);
+    if (late) t.mock.timers.tick(CAMERA.silentMs);
+    assert.match(note.textContent, late ? HINT : /^$/);
+    await act(p);
+    await started;
+    assert.match(note.textContent, after);
+    // Without images the state becomes 'none' again
+    pointer.stop();
+    const again = pointer.start();
+    for (const s of STEPS) await p.go(s);
+    await again;
+    t.mock.timers.tick(CAMERA.silentMs);
+    assert.equal(pointer.state, 'none');
+    assert.match(note.textContent, after);
+    pointer.stop();
+  });
 test('camera: a page without access to cameras gets a clear error', async () => {
   await assert.rejects(
     new Camera().start(() => {}),
@@ -515,7 +665,7 @@ test('nothing is stored and nothing is sent', () => {
         .map(f => d + f),
     );
   assert.ok(files.length > 10);
-  // The same list as for the lint rules, which do not see the examples
+  // The same list as for the lint rules, which do not see the pages of the examples
   const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])`);
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8').replace(/^\s*(\/\/|<!--).*$/gm, ''), forbidden, f);
 });

@@ -126,6 +126,8 @@ export interface Pointer {
   readonly curve: number | null;
   /** Darkest background that keeps an automatic exposure short as a CSS color, null when any will do */
   readonly background: string | null;
+  /** The same as a gray value from 0 to 255, null when any will do */
+  readonly backgroundGray: number | null;
   /** Length of a CSS pixel on the screen in mm */
   readonly mmPerPixel: number;
   /** null while the camera is off or not ready yet */
@@ -137,7 +139,7 @@ export interface Pointer {
   readonly center: Center;
   /**
    * Asks for the camera. Rejects when it cannot be started, resolves with the state 'off' when it was stopped meanwhile.
-   * A second call shares the result of a start that is not done yet
+   * A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is 'none' then
    */
   start(): Promise<void>;
   stop(): void;
@@ -171,6 +173,9 @@ export const MARKS: {
   /** Length of an arm as a share of the side it runs along */
   readonly arm: number;
 };
+
+/** Radius of the dots of the calibration and of check() as a share of the shorter side of the canvas */
+export const DOT_RADIUS: number;
 
 /** Limits of the calibration, for showing its progress */
 export const LENS: {

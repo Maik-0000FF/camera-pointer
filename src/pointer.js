@@ -6,7 +6,7 @@ import { dotOffsets, dotPlaces, dotRadius } from './calibrate/dots.js';
 import { focalOf } from './calibrate/lens.js';
 import { LensSession } from './calibrate/session.js';
 import { Camera } from './camera/camera.js';
-import { BrightnessControl, grayOf } from './detect/brightness.js';
+import { BrightnessControl, grayOf, grayValue } from './detect/brightness.js';
 import { Detector } from './detect/detector.js';
 import { aimOf } from './detect/finder.js';
 import { layoutMarks } from './detect/layout.js';
@@ -244,8 +244,9 @@ export function createPointer(options) {
     if (own !== run) return;
     detector = new Detector();
     try {
-      await camera.start(onImage, onEnd);
+      await camera.start(onImage, onEnd, watchSilence);
     } catch (e) {
+      clearTimeout(silence);
       detector.end();
       setState('off');
       throw e;
@@ -284,6 +285,10 @@ export function createPointer(options) {
     // Darkest background that keeps an automatic exposure short, null when any will do
     get background() {
       return exposure() === 'fixed' ? null : grayOf(BRIGHTNESS.background);
+    },
+    // The same as a gray value from 0 to 255
+    get backgroundGray() {
+      return exposure() === 'fixed' ? null : grayValue(BRIGHTNESS.background);
     },
     // Length of a CSS pixel on the screen in mm, as the pointer uses it
     get mmPerPixel() {

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Maik-0000FF
+# SPDX-License-Identifier: MIT
+
 # Installed packages and built files
 node_modules/
 dist/

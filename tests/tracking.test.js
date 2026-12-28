@@ -3,8 +3,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { POSE } from '../src/config.js';
 import { MarkFinder } from '../src/detect/finder.js';
-import { aimOff, clutter, layoutOf, picture, poseAt } from './scene.js';
+import { aimOff, bendOf, clutter, layoutOf, picture, poseAt } from './scene.js';
 
 const L = layoutOf(),
   FRAME = 33;
@@ -43,6 +44,72 @@ for (const [name, from, to, ms, image] of [
     assert.equal(finder.state, 'ok');
     assert.ok(off < 3, `${off.toFixed(2)} mm`);
   });
+// Too large for the time between two images. Once the last pose is not fresh any more, the same place is accepted
+const CORNER = [-0.95, -0.95],
+  SOON = POSE.freshFor * 1000 - FRAME,
+  LATER = POSE.freshFor * 1000 + FRAME;
+for (const [name, before, to] of [
+  ['depth', [poseAt(900)], poseAt(1350)],
+  ['roll', [poseAt(900)], poseAt(900, 0, 0, [0, 0, 35])],
+  // A single mark needs a pose from before
+  ['tilt with a single mark', [poseAt(700), poseAt(700, ...CORNER)], poseAt(700, ...CORNER, [0, 20, 0])],
+])
+  test(`jumps: ${name}, only accepted later`, () => {
+    const finder = new MarkFinder(),
+      image = picture(to),
+      last = (before.length - 1) * LATER;
+    for (const [i, pose] of before.entries()) assert.ok(finder.detect(picture(pose), L, i * LATER));
+    assert.ok(finder.detect(image, L, last + SOON) === null, 'accepted too early');
+    assert.ok(aimOff(finder.detect(image, L, last + LATER), to) < 1.5);
+  });
+test('radius unknown: a strong curve is measured once enough marks come into the image', () => {
+  const bend = bendOf(1000),
+    layout = layoutOf({ bend: null }),
+    finder = new MarkFinder();
+  let found = null,
+    pose = null;
+  for (const [i, x] of [-0.9, -0.8, -0.7, -0.5, -0.3, -0.1].entries()) {
+    pose = poseAt(900, x, 0, [3, 5, 0], bend);
+    found = finder.detect(picture(pose, { noise: 8 }), layout, i * FRAME);
+  }
+  assert.equal(found?.count, 4);
+  assert.ok(aimOff(found, pose) < 1);
+  assert.ok(Math.abs(found.pose[6] - bend) < 0.03);
+});
+test('radius unknown: a hit that cannot measure the bend keeps the one it was found with', () => {
+  const bend = bendOf(1000),
+    layout = layoutOf({ bend: null }),
+    pose = poseAt(700, 0, 0, [0, 0, 0], bend),
+    finder = new MarkFinder();
+  finder.learnBend = hit => hit;
+  assert.ok(finder.detect(picture(pose), layout, 0));
+  assert.ok(Math.abs(finder.bendNow() - bend) < 0.05, `bend ${finder.bendNow()}`);
+  assert.ok(aimOff(finder.detect(picture(pose), layout, FRAME), pose) < 1);
+});
+test('jumps: tilt with all marks is accepted at once', () => {
+  const to = poseAt(900, 0, 0, [0, 35, 0]);
+  assert.ok(follow(poseAt(900), to, FRAME).off < 1.5);
+});
+// How the image after the second one is tracked: the first attempt must already succeed. The step is too large to be found without the right guess
+const MOVE = 0.2;
+for (const [name, pause, moves] of [
+  ['the camera moves on steadily', FRAME, 2],
+  ['the marks were found again after ten seconds and the camera rests', 10000, 1],
+])
+  test(`tracks at the first attempt: ${name}`, () => {
+    const to = n => poseAt(700, MOVE * n, 0),
+      { finder } = follow(to(0), to(1), pause),
+      track = finder.track.bind(finder),
+      attempts = [];
+    finder.track = (...given) => {
+      const hit = track(...given);
+      attempts.push(hit !== null);
+      return hit;
+    };
+    const found = finder.detect(picture(to(moves)), L, pause + FRAME);
+    assert.deepEqual(attempts, [true]);
+    assert.ok(aimOff(found, to(moves)) < 1.5);
+  });
 test('a single mark is not enough once the pose is forgotten', () => {
   const { finder } = follow(poseAt(700), poseAt(700, -0.95, -0.95), 61000);
   assert.equal(finder.state, 'cut');
@@ -50,5 +117,5 @@ test('a single mark is not enough once the pose is forgotten', () => {
 test('a new layout starts from scratch', () => {
   const finder = new MarkFinder();
   finder.detect(picture(poseAt(700)), L, 0);
-  assert.equal(finder.detect(picture(poseAt(700, -0.95, -0.95)), { ...L, key: 'other' }, FRAME), null);
+  assert.ok(finder.detect(picture(poseAt(700, -0.95, -0.95)), { ...L, key: 'other' }, FRAME) === null, 'found in the new layout');
 });

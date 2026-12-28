@@ -41,6 +41,7 @@ button { width: 100%; padding: 8px; font: inherit; }
 </form>
 <script type="module">
 import { LENS, createPointer } from '../src/index.js';
+import { GONE, curveChoice, helpFor, start } from './shared.js';
 
 const RESULTS = {
   flat: 'The directions were too similar. Move further to the sides.',
@@ -52,14 +53,8 @@ const canvas = document.getElementById('view'),
   ctx = canvas.getContext('2d'),
   form = document.getElementById('form'),
   text = document.getElementById('text');
-// What a user can do about the most common errors
-const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
-const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
 let pointer = null;
-// Radius for the library: 0 for flat, null when it should be estimated
-const curveOf = () => ({ flat: 0, curved: Number(form.curve.value), unknown: null })[form.shape.value];
-form.shape.addEventListener('change', () => (document.getElementById('radius').hidden = form.curve.disabled = form.shape.value !== 'curved'));
-form.shape.dispatchEvent(new Event('change'));
+const curveOf = curveChoice(form);
 
 function draw() {
   if (!pointer) return;
@@ -90,14 +85,14 @@ function end(message) {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   form.hidden = true;
-  pointer = createPointer({ canvas, screen: { inch: Number(form.inch.value), curve: curveOf() } });
-  pointer.on('calibration', r => r.result !== 'stopped' && (r.result ? showResult(r) : showProgress(r)));
-  pointer.on('ended', () => end('The camera is gone. Plug it in and start again.'));
   try {
+    pointer = createPointer({ canvas, screen: { inch: Number(form.inch.value), curve: curveOf() } });
+    pointer.on('calibration', r => r.result !== 'stopped' && (r.result ? showResult(r) : showProgress(r)));
+    pointer.on('ended', () => end(GONE));
     // Some browsers have no fullscreen for pages, it works without as well
     await document.documentElement.requestFullscreen?.().catch(() => {});
-    await pointer.start();
-    if (pointer?.state !== 'starting' && pointer?.state !== 'ok') return;
+    await start(pointer, text);
+    if (!pointer || pointer.state === 'off') return;
     pointer.calibrate();
     draw();
   } catch (e) {

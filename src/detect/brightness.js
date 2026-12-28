@@ -9,7 +9,8 @@ import { BRIGHTNESS } from '../config.js';
    ok for calmFor s                    otherwise                    one brighter, marks should be as bright as possible
    ok, next step is avoided            from low on                  stays
    ok, not that long yet               from low on, also bleeding   stays
-   lost                                bright or much glare         one darker after lostFor s, the old step is avoided for avoidFor s
+   lost                                bright or much glare         one darker after lostFor s, the old step is avoided for avoidFor s,
+                                                                    from the bottom it starts at the top again, without avoiding
    lost                                otherwise                    one brighter after lostFor s, from the top it starts at the bottom again
    marks not drawn, for example in a pause       any                          stays, see rest
    At most one step every waitFor s, the camera needs time to adapt. level: share of the full luminance */
@@ -57,8 +58,10 @@ export class BrightnessControl {
     this.changedAt = s;
   }
 }
-// Screens work with a gamma curve: luminance from 0 to 1 as a gray color
+// Screens work with a gamma curve: luminance from 0 to 1 as a gray value from 0 to 255
+export const grayValue = level => Math.round(255 * level ** (1 / BRIGHTNESS.gamma));
+// The same as a color
 export function grayOf(level) {
-  const v = Math.round(255 * level ** (1 / BRIGHTNESS.gamma));
+  const v = grayValue(level);
   return `rgb(${v}, ${v}, ${v})`;
 }

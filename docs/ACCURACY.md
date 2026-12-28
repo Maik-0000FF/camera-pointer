@@ -21,7 +21,7 @@ Data sheets give the curve as a number with an R, for example **1500R**. It is t
 |---|---|
 | Flat | `0` |
 | Curved, radius known | the number before the R, such as `1500` |
-| Curved, radius unknown | `null`, the library then estimates it from the camera image |
+| Curved, radius unknown | `null`, the library then estimates it from the camera image. This needs a calibrated lens, because the distortion of a lens looks much like a curve. Prefer the radius from the data sheet if you know it |
 
 A calibration measures the radius as well, unless the screen is entered as flat. After it `pointer.curve` holds the measured value.
 
@@ -47,7 +47,7 @@ If the errors grow towards the edges, the diagonal, the curve or the field of vi
 
 While the camera takes an image, your hand keeps moving. With a long exposure the marks smear until they are no longer found. **8 ms works well.**
 
-- **Chromium based browsers:** the library sets it, if the camera supports it. `pointer.exposure` is then `'fixed'`. `stop()` gives the camera its own setting back, so that it is not too dark in the next program. Call it when your page is done with the camera. A page that is simply closed cannot do that any more, and the camera keeps the short time. The next `start()` and `stop()` repair it, or unplugging the camera.
+- **Chromium based browsers:** the library sets it, if the camera supports it. `pointer.exposure` is then `'fixed'`. `stop()` gives the camera its own setting back, so that it is not too dark in the next program. Call it when your page is done with the camera. A page that is simply closed cannot do that any more, and the camera keeps the short time. The next `start()` and `stop()` with the same `camera.exposureMs` repair it, or unplugging the camera. If you have set this very time yourself, they cannot tell the difference and turn on the automatic exposure: pass `camera: { exposure: 'fixed' }` then.
 - **Other browsers:** set a fixed time in the settings of the camera and pass `camera: { exposure: 'fixed' }`. On Linux, in steps of 0.1 ms:
 
   ```bash

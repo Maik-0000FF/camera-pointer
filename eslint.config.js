@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
+import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
+import { includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 
 const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
@@ -22,11 +24,13 @@ const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
   ],
   FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', ...FORBIDDEN_GLOBALS];
 
-// Also searched for in the examples, see tests/browser.test.js
+// Also searched for in the pages of the examples, see tests/browser.test.js
 export const FORBIDDEN = FORBIDDEN_MEMBERS;
 
 export default [
-  { ignores: ['dist/', 'private/', '**/*.ts'] },
+  // Built files and local notes are listed only there
+  includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
+  { ignores: ['**/*.ts'] },
   js.configs.recommended,
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
@@ -42,7 +46,7 @@ export default [
     },
   },
   {
-    files: ['src/**/*.js'],
+    files: ['src/**/*.js', 'examples/**/*.js'],
     languageOptions: { globals: { ...globals.browser, __VERSION__: 'readonly' } },
     rules: {
       'no-console': 'error',

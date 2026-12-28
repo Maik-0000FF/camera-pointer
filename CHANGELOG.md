@@ -7,6 +7,24 @@ SPDX-License-Identifier: MIT
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0 a minor version may change the interface.
 
+## [Unreleased]
+
+### Added
+
+- `DOT_RADIUS`, the radius of the dots of the calibration, for drawing around them
+- `pointer.backgroundGray`, the gray value of `pointer.background` as a number
+
+### Fixed
+
+- The state becomes `none` when the camera never delivers an image, before it stayed `starting`. The examples say so while they wait
+- The function returned by `on()` returns nothing, as its type says
+- After a page was closed without `stop()`, the camera gets its automatic exposure back also when it cannot set the wanted time exactly
+- An exposure time that the camera rounds a little counts as set
+- The camera also gets its automatic exposure back when the browser does not tell the exposure mode
+- The examples say so when the diagonal and the radius do not fit together
+- With an unknown radius strongly curved screens are found as well, also from close up, at an angle and with one mark covered
+- The image after the marks are found again takes less time, no attempt is wasted on a movement that is long over
+
 ## [0.1.0] - 2026-12-23
 
 First version.
@@ -21,3 +39,6 @@ First version.
 - Event `ended` when the camera is unplugged or its permission withdrawn
 - TypeScript types
 - Examples: the smallest page, the calibration, and an inspector that shows everything the library measures
+
+[Unreleased]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Maik-0000FF/camera-pointer/releases/tag/v0.1.0

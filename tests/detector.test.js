@@ -106,6 +106,17 @@ test('busy worker: the image is skipped without reading it', () => {
   assert.equal(s.grabbed.length, 1);
   assert.equal(s.worker.sent.length, 1);
 });
+for (const [name, prepare] of [
+  ['worker', () => {}],
+  ['page', s => s.worker.onerror()],
+])
+  test(`images after the end are skipped, ${name}`, () => {
+    const s = setup();
+    prepare(s);
+    s.detector.end();
+    s.send(0);
+    assert.deepEqual([s.results, s.grabbed, s.worker.sent], [[], [], []]);
+  });
 test('answers after the end are ignored', () => {
   const s = setup();
   s.send(0);

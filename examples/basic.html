@@ -25,6 +25,7 @@ a { color: #f472b6; }
 <div id="box"><p id="note" role="status"></p><button id="start" type="button">Start the camera</button><p><a href="privacy.html">Privacy</a></p></div>
 <script type="module">
 import { createPointer } from '../src/index.js';
+import { GONE, helpFor, start } from './shared.js';
 
 // Enter the values of your screen and camera, see README.md
 const SCREEN = { inch: 27, curve: 0 };
@@ -38,9 +39,6 @@ const canvas = document.getElementById('view'),
   button = document.getElementById('start'),
   pointer = createPointer({ canvas, screen: SCREEN });
 
-// What a user can do about the most common errors
-const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
-const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
 function draw() {
   if (pointer.state === 'off') return;
   const ratio = devicePixelRatio;
@@ -68,13 +66,13 @@ function draw() {
 pointer.on('state', state => (document.title = `camera-pointer: ${state}`));
 pointer.on('ended', () => {
   box.hidden = false;
-  note.textContent = 'The camera is gone. Plug it in and start again.';
+  note.textContent = GONE;
 });
 button.addEventListener('click', async () => {
   button.disabled = true;
   note.textContent = '';
   try {
-    await pointer.start();
+    await start(pointer, note);
     if (pointer.state !== 'off') {
       box.hidden = true;
       draw();
