@@ -10,7 +10,7 @@ import { Camera } from '../src/camera/camera.js';
 import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
 import { CAMERA, LENS } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
-import { GONE, start } from '../examples/shared.js';
+import { GONE, helpFor, start } from '../examples/shared.js';
 import { drawDots, drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 
@@ -70,7 +70,10 @@ for (const [name, now, can, expected] of [
   ['left behind at the longest time', { exposureMode: 'manual', exposureTime: 50 }, { exposureTime: { min: 3, max: 50 } }, AUTOMATIC],
   ['left behind, no automatic mode', { exposureMode: 'manual', exposureTime: 80 }, { exposureMode: ['manual'] }, 'same'],
   ['manual without a range', { exposureMode: 'manual', exposureTime: 80 }, { exposureTime: undefined }, 'same'],
-  ['no mode told', {}, {}, null],
+  ['no mode told', {}, {}, AUTOMATIC],
+  ['no mode told, no automatic mode', {}, { exposureMode: ['manual'] }, null],
+  ['no mode told, no manual mode', {}, { exposureMode: ['continuous'] }, null],
+  ['no mode told, no range', {}, { exposureTime: undefined }, null],
 ])
   test(`exposure before: ${name}`, () => {
     const t = { getSettings: () => now, getCapabilities: () => ({ exposureMode: ['manual', 'continuous'], exposureTime: RANGE, ...can }) };
@@ -344,7 +347,7 @@ test('pointer: a start after stop() does not share the stopped one', async t => 
 });
 /* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
    Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running */
-function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false } = {}) {
+function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true } = {}) {
   const p = page(t),
     now = { exposureMode: mode, exposureTime: time },
     { getUserMedia } = navigator.mediaDevices;
@@ -352,7 +355,7 @@ function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = fal
   navigator.mediaDevices.getUserMedia = async () => {
     const stream = await getUserMedia(),
       [camera] = stream.getVideoTracks();
-    camera.getSettings = () => ({ ...now });
+    camera.getSettings = () => (tells ? { ...now } : {});
     camera.getCapabilities = () => ({ exposureMode: ['manual', 'continuous'], exposureTime: { min, max: 2047 } });
     camera.applyConstraints = async ({ advanced: [c] }) => {
       if (hangs && fixed) return new Promise(() => {});
@@ -382,6 +385,21 @@ for (const [name, given, expected] of [
     for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
     assert.deepEqual(p.left, NOTHING);
   });
+test('exposure: set back after stop(), the browser does not tell the mode', async t => {
+  const { p, now, wait } = settingsPage(t, { tells: false }),
+    pointer = running(),
+    started = pointer.start();
+  for (const s of ['permission', 'play']) await p.go(s);
+  await started;
+  pointer.stop();
+  await wait(10);
+  assert.equal(now.exposureMode, 'continuous');
+  assert.deepEqual(p.left, NOTHING);
+});
+test('examples: a screen that the library refuses gets a hint', () => {
+  const refused = () => createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 49, curve: 500 } });
+  assert.throws(refused, e => /diagonal and the radius/.test(helpFor(e)));
+});
 test('exposure: a camera that does not answer is turned off all the same', async t => {
   const { p, wait } = settingsPage(t, { hangs: true }),
     pointer = createPointer({ canvas: { getContext: () => ({}) }, screen: { inch: 27 } }),

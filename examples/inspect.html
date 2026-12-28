@@ -286,17 +286,17 @@ function end(message) {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  const inch = Number(form.inch.value),
-    curve = curveOf(),
-    started = createPointer({ canvas: view, screen: { inch, curve }, camera: { exposure: form.fixed.checked ? 'fixed' : 'auto' } });
-  started.on('check', onCheck);
-  started.on('calibration', onCalibration);
-  started.on('ended', () => end(GONE));
   form.hidden = true;
   note.textContent = '';
   errors = [];
-  started.smoothing = Number(byId('smoothing').value);
   try {
+    const inch = Number(form.inch.value),
+      curve = curveOf(),
+      started = createPointer({ canvas: view, screen: { inch, curve }, camera: { exposure: form.fixed.checked ? 'fixed' : 'auto' } });
+    started.on('check', onCheck);
+    started.on('calibration', onCalibration);
+    started.on('ended', () => end(GONE));
+    started.smoothing = Number(byId('smoothing').value);
     await start(started, note);
     if (started.state === 'off') return;
     pointer = started;

@@ -52,10 +52,11 @@ A release:
 2. Merge the change into `main` through `dev`, then tag the commit on `main`, for example `v0.2.0`, and push the tag.
 3. The workflow checks everything again, builds the files and signs where they come from. When it is done, create the draft of the release from them:
    ```bash
-   gh run download --name release --dir release
+   gh run list --workflow release.yml
+   gh run download <run-id> --name release --dir release
    gh release create v0.2.0 release/camera-pointer.* --verify-tag --draft --title "camera-pointer 0.2.0" --notes-file release/notes.md
    ```
-   `gh run download` asks which run to take, choose the one of the tag.
+   The first command shows the ID of the run, take the one of the tag.
 4. Look at the draft under **Releases** on GitHub and publish it.
 
 The workflow stops if tag, version and changelog disagree, or if the tag is not on `main`.
