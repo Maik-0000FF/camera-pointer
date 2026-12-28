@@ -87,12 +87,8 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent); }
 </form>
 <script type="module">
 import { LENS, createPointer } from '../src/index.js';
+import { GONE, curveChoice, helpFor, start } from './shared.js';
 
-// What a user can do about the most common errors
-const HELP = { NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.', NotFoundError: 'No camera was found.', NotReadableError: 'Another program is using the camera.', NotSupportedError: 'The browser gives no access to the camera. The page needs https or localhost.' };
-const helpFor = e => HELP[e.name] || `The camera could not be started (${e.name}).`;
-// While start() waits, 'none' means that no image has come yet. Later it also means that the marks are not detected
-const NO_IMAGE = 'The camera delivers no image. Check its cover or privacy switch and close other programs that use it.';
 const COLOR = { ground: '#000', grid: '#17202c', axis: '#2b3a4e', ring: '#33475f', label: '#7f90a8', screen: '#d5dde8', lens: '#7dd3fc', aim: '#ec4899', mark: '#22c55e', good: '#22c55e', fair: '#fbbf24', bad: '#f87171' };
 // Lengths on the test pattern in mm. Limits of the error for green and yellow, arrows are drawn so many times longer than the error
 const PATTERN = { grid: 50, rings: [25, 50, 100, 150], good: 0.5, fair: 1.5, magnify: 20 };
@@ -107,10 +103,7 @@ const byId = id => document.getElementById(id),
   view = byId('view'),
   form = byId('form'),
   note = byId('note');
-// Radius for the library: 0 for flat, null when it should be estimated
-const curveOf = () => ({ flat: 0, curved: Number(form.curve.value), unknown: null })[form.shape.value];
-form.shape.addEventListener('change', () => (document.getElementById('radius').hidden = form.curve.disabled = form.shape.value !== 'curved'));
-form.shape.dispatchEvent(new Event('change'));
+const curveOf = curveChoice(form);
 let pointer = null,
   errors = [];
 
@@ -298,24 +291,20 @@ form.addEventListener('submit', async event => {
     started = createPointer({ canvas: view, screen: { inch, curve }, camera: { exposure: form.fixed.checked ? 'fixed' : 'auto' } });
   started.on('check', onCheck);
   started.on('calibration', onCalibration);
-  started.on('ended', () => end('The camera is gone. Plug it in and start again'));
+  started.on('ended', () => end(GONE));
   form.hidden = true;
   note.textContent = '';
   errors = [];
   started.smoothing = Number(byId('smoothing').value);
-  const off = started.on('state', state => state === 'none' && (note.textContent = NO_IMAGE));
   try {
-    await started.start();
+    await start(started, note);
     if (started.state === 'off') return;
-    note.textContent = '';
     pointer = started;
     useTools(true);
     pointer.check();
     draw();
   } catch (e) {
     end(helpFor(e));
-  } finally {
-    off();
   }
 });
 byId('calibrate').addEventListener('click', () => {

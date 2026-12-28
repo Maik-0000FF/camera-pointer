@@ -24,7 +24,7 @@ const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
   ],
   FORBIDDEN_MEMBERS = ['sendBeacon', 'toBlob', 'toDataURL', 'convertToBlob', 'cookie', ...FORBIDDEN_GLOBALS];
 
-// Also searched for in the examples, see tests/browser.test.js
+// Also searched for in the pages of the examples, see tests/browser.test.js
 export const FORBIDDEN = FORBIDDEN_MEMBERS;
 
 export default [
@@ -46,7 +46,7 @@ export default [
     },
   },
   {
-    files: ['src/**/*.js'],
+    files: ['src/**/*.js', 'examples/**/*.js'],
     languageOptions: { globals: { ...globals.browser, __VERSION__: 'readonly' } },
     rules: {
       'no-console': 'error',

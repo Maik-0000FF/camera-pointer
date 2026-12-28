@@ -589,7 +589,7 @@ test('nothing is stored and nothing is sent', () => {
         .map(f => d + f),
     );
   assert.ok(files.length > 10);
-  // The same list as for the lint rules, which do not see the examples
+  // The same list as for the lint rules, which do not see the pages of the examples
   const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])`);
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8').replace(/^\s*(\/\/|<!--).*$/gm, ''), forbidden, f);
 });
