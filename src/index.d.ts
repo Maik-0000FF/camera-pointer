@@ -92,7 +92,7 @@ export interface CalibrationProgress {
 export type CalibrationEvent = CalibrationProgress &
   (
     | { result: null }
-    /** stopped: by stop() or because the camera is gone */
+    /** stopped: by stop() or because the camera is gone or could not be started */
     | { result: 'flat' | 'failed' | 'stopped' }
     | { result: 'poor'; error: number }
     /** sigma: uncertainty of fov in degrees, error: mean deviation in image pixels */

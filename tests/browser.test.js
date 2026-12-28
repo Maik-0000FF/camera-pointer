@@ -595,6 +595,84 @@ for (const [name, late, act, after] of [
     assert.match(note.textContent, after);
     pointer.stop();
   });
+/* What is left when the camera lets the page down, a calibration and check() are on
+   Situation                      stats       calibration                                    check()
+   no more images come            0           one more event without a side, it goes on      stays on
+   start() fails                  0           ends with 'stopped'                            off */
+function imagesPage(t) {
+  const p = page(t),
+    { createElement } = globalThis.document,
+    sent = [];
+  let next = null;
+  globalThis.Worker.prototype.postMessage = function (m) {
+    sent.push(() => this.onmessage({ data: { id: m.id, result: { found: null, state: 'none', light: null, glare: 0, bend: 0, ms: 5 } } }));
+  };
+  globalThis.document.createElement = tag =>
+    tag === 'canvas'
+      ? {
+          getContext() {
+            return { canvas: this, drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+          },
+        }
+      : Object.assign(createElement(), { requestVideoFrameCallback: f => (next = f) });
+  Object.defineProperty(globalThis, 'screen', { value: { width: 1600, height: 900 }, configurable: true });
+  t.after(() => delete globalThis.screen);
+  const pointer = createPointer({ canvas: { getContext: () => ({}), clientWidth: 1600, clientHeight: 900 }, screen: { inch: 27 } });
+  return {
+    p,
+    pointer,
+    image: () => {
+      next();
+      sent.pop()();
+    },
+  };
+}
+test('pointer: no more images, stats and a calibration say so', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { p, pointer, image } = imagesPage(t),
+    seen = [],
+    started = pointer.start();
+  for (const s of STEPS) await p.go(s);
+  await started;
+  pointer.calibrate();
+  pointer.on('calibration', e => seen.push([e.result, e.side, pointer.state]));
+  image();
+  await new Promise(r => setImmediate(r));
+  image();
+  assert.ok(pointer.stats.ms > 0 && pointer.stats.fps > 0);
+  seen.length = 0;
+  t.mock.timers.tick(CAMERA.silentMs);
+  assert.deepEqual([pointer.stats.fps, pointer.stats.ms], [0, 0]);
+  assert.deepEqual(seen, [[null, null, 'none']]);
+  pointer.stop();
+  assert.equal(seen.at(-1)[0], 'stopped');
+});
+test('pointer: a failed start ends a calibration and check()', async t => {
+  const p = page(t),
+    seen = [];
+  let dots = 0;
+  const ctx = new Proxy(
+      { canvas: { width: 1600, height: 900 }, arc: () => dots++ },
+      { get: (o, key) => o[key] ?? (() => {}), set: () => true },
+    ),
+    pointer = createPointer({ canvas: { getContext: () => ctx, clientWidth: 1600, clientHeight: 900 }, screen: { inch: 27 } });
+  pointer.on('calibration', e => seen.push(e.result));
+  pointer.on('state', s => seen.push(s));
+  const failed = assert.rejects(pointer.start(), /broken/);
+  pointer.calibrate();
+  pointer.check();
+  pointer.drawMarks();
+  assert.ok(dots > 0);
+  for (const s of STEPS.slice(0, -1)) await p.go(s);
+  await p.go('play', new Error('broken'));
+  await failed;
+  dots = 0;
+  pointer.drawMarks();
+  assert.equal(dots, 0);
+  pointer.stop();
+  assert.deepEqual(seen, ['starting', 'stopped', 'off']);
+  assert.deepEqual(p.left, NOTHING);
+});
 test('camera: a page without access to cameras gets a clear error', async () => {
   await assert.rejects(
     new Camera().start(() => {}),
