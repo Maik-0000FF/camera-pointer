@@ -10,6 +10,7 @@ import { Camera } from '../src/camera/camera.js';
 import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
 import { CAMERA, LENS } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
+import { GONE, start } from '../examples/shared.js';
 import { drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 
@@ -519,6 +520,51 @@ for (const [name, playing, state] of [
     assert.equal(pointer.state, 'off');
     assert.deepEqual(p.left, NOTHING);
   });
+/* start() of the examples, with the text the page shows
+   Situation                            While waiting    Afterwards
+   images come in time                  empty            empty
+   first image comes late               hint             empty
+   camera unplugged while it waits      hint             what the page says about it
+   video does not play                  hint             rejects, the page says why
+   In all of them the hint does not come back later */
+const HINT = /delivers no image/;
+for (const [name, late, act, after] of [
+  ['images come in time', false, p => p.go('play'), /^$/],
+  ['first image comes late', true, p => p.go('play'), /^$/],
+  [
+    'camera unplugged while it waits',
+    true,
+    p => {
+      p.streams[0].dispatchEvent(new Event('ended'));
+      return p.go('play', new Error('aborted'));
+    },
+    new RegExp(`^${GONE}$`),
+  ],
+  ['video does not play', true, p => p.go('play', new Error('broken')), /^broken$/],
+])
+  test(`examples: ${name}`, async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const p = page(t),
+      pointer = running(),
+      note = { textContent: '' };
+    pointer.on('ended', () => (note.textContent = GONE));
+    const started = start(pointer, note).catch(e => (note.textContent = e.message));
+    for (const s of STEPS.slice(0, -1)) await p.go(s);
+    if (late) t.mock.timers.tick(CAMERA.silentMs);
+    assert.match(note.textContent, late ? HINT : /^$/);
+    await act(p);
+    await started;
+    assert.match(note.textContent, after);
+    // Without images the state becomes 'none' again
+    pointer.stop();
+    const again = pointer.start();
+    for (const s of STEPS) await p.go(s);
+    await again;
+    t.mock.timers.tick(CAMERA.silentMs);
+    assert.equal(pointer.state, 'none');
+    assert.match(note.textContent, after);
+    pointer.stop();
+  });
 test('camera: a page without access to cameras gets a clear error', async () => {
   await assert.rejects(
     new Camera().start(() => {}),
@@ -589,7 +635,7 @@ test('nothing is stored and nothing is sent', () => {
         .map(f => d + f),
     );
   assert.ok(files.length > 10);
-  // The same list as for the lint rules, which do not see the examples
+  // The same list as for the lint rules, which do not see the pages of the examples
   const forbidden = new RegExp(`(?<![\\w-])(?:${FORBIDDEN.join('|')}|download)(?![\\w-])`);
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8').replace(/^\s*(\/\/|<!--).*$/gm, ''), forbidden, f);
 });
