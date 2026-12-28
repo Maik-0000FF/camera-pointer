@@ -43,6 +43,26 @@ for (const [name, from, to, ms, image] of [
     assert.equal(finder.state, 'ok');
     assert.ok(off < 3, `${off.toFixed(2)} mm`);
   });
+// How the image after the second one is tracked: the first attempt must already succeed. The step is too large to be found without the right guess
+const MOVE = 0.2;
+for (const [name, pause, moves] of [
+  ['the camera moves on steadily', FRAME, 2],
+  ['the marks were found again after ten seconds and the camera rests', 10000, 1],
+])
+  test(`tracks at the first attempt: ${name}`, () => {
+    const to = n => poseAt(700, MOVE * n, 0),
+      { finder } = follow(to(0), to(1), pause),
+      track = finder.track.bind(finder),
+      attempts = [];
+    finder.track = (...given) => {
+      const hit = track(...given);
+      attempts.push(hit !== null);
+      return hit;
+    };
+    const found = finder.detect(picture(to(moves)), L, pause + FRAME);
+    assert.deepEqual(attempts, [true]);
+    assert.ok(aimOff(found, to(moves)) < 1.5);
+  });
 test('a single mark is not enough once the pose is forgotten', () => {
   const { finder } = follow(poseAt(700), poseAt(700, -0.95, -0.95), 61000);
   assert.equal(finder.state, 'cut');

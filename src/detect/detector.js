@@ -14,6 +14,7 @@ import { spawnWorker } from './spawn.js';
    no answer for stallMs, firstMs at the start    page, from now on, the worker is ended
    the page itself was blocked meanwhile          worker, it gets the time once more
    image while the worker is still busy           nowhere, it is skipped
+   image after end()                              nowhere, it is skipped
    answer after end()                             ignored
 
    Who reads the pixels, which takes several milliseconds?
@@ -30,6 +31,7 @@ export class Detector {
     this.finder = null; // only for the page
     this.askedAt = -Infinity; // last call of detect
     this.answered = false;
+    this.ended = false;
     try {
       this.worker = spawn();
       this.worker.onmessage = ({ data }) => this.receive(data);
@@ -43,6 +45,7 @@ export class Detector {
   }
   // source: { pixels(), bitmap() }, see Camera. now in ms. done(result) follows at once or later
   detect(source, layout, now, wantGray, done) {
+    if (this.ended) return;
     const pause = now - this.askedAt;
     this.askedAt = now;
     if (this.pending) {
@@ -97,6 +100,7 @@ export class Detector {
     this.finder = new MarkFinder();
   }
   end() {
+    this.ended = true;
     if (this.worker) this.worker.terminate();
     this.worker = this.pending = null;
   }
