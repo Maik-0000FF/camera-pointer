@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/Maik-0000FF/camera-pointer/actions/workflows/ci.yml/badge.svg)](https://github.com/Maik-0000FF/camera-pointer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Maik-0000FF/camera-pointer)](https://github.com/Maik-0000FF/camera-pointer/releases/latest)
 ![status: early development](https://img.shields.io/badge/status-early%20development-yellow)
 ![Runs in the browser](https://img.shields.io/badge/runs%20in-the%20browser-4ade80)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-555)
