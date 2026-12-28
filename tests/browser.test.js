@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { DOT_RADIUS, createPointer } from '../src/index.js';
 import { Camera } from '../src/camera/camera.js';
 import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
-import { CAMERA, LENS } from '../src/config.js';
+import { CAMERA, LENS, MM_PER_INCH, POSE } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
 import { GONE, helpFor, start } from '../examples/shared.js';
 import { drawDots, drawMarks } from '../src/draw.js';
@@ -132,6 +132,13 @@ test('options are checked', () => {
   ])
     assert.equal(good().state, 'off');
   assert.equal(make({ inch: 27 })().position(), null);
+  // Half the diagonal divided by the radius may be POSE.bendMax at most
+  for (const inch of [27, 34, 49]) {
+    const limit = (inch * MM_PER_INCH) / 2 / POSE.bendMax;
+    assert.equal(make({ inch, curve: Math.ceil(limit) })().state, 'off');
+    assert.throws(make({ inch, curve: Math.floor(limit) }), RangeError);
+    assert.equal(make({ inch, curve: 800 })().state, 'off');
+  }
   // Only an exposure the camera controls needs a bright background
   assert.match(make({ inch: 27 })().background, /^rgb/);
   assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().background, null);

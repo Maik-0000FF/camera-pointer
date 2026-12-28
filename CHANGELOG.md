@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ### Fixed
 
+- `screen.curve` refuses a radius that is too small to calculate with, instead of using a larger one. The limit is 0.56 times the diagonal, usual screens are far above it
+- The marks are followed without a new search when the camera image gets darker, and the place stays exact
 - `stats.fps` and `stats.ms` become `0` when no more images come
 - A calibration reports once more when no more images come, and it ends with `stopped` when the camera cannot be started. `check()` is off then as well
 
