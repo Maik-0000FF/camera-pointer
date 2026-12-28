@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
+import { fileURLToPath } from 'node:url';
 import js from '@eslint/js';
+import { includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 
 const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
@@ -26,7 +28,9 @@ const PRIVACY = 'The library stores nothing and sends nothing, see README.md',
 export const FORBIDDEN = FORBIDDEN_MEMBERS;
 
 export default [
-  { ignores: ['dist/', 'private/', '**/*.ts'] },
+  // Built files and local notes are listed only there
+  includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
+  { ignores: ['**/*.ts'] },
   js.configs.recommended,
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
