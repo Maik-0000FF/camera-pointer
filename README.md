@@ -118,7 +118,7 @@ Two smaller examples show how to use the library in your own page:
 | ![Gray background, four marks and a cross](docs/assets/basic.webp) | ![Dots and instructions of the calibration](docs/assets/calibration.webp) |
 | The smallest useful page: marks, camera and a cross | Measures the lens and the curve of the screen |
 
-Both use the messages in `examples/shared.js`. If you copy a page, take this file with you.
+Both share code in `examples/shared.js`. If you copy a page, take this file with you and adjust the path of the library.
 
 ## Built With It
 
