@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # Interface
 
 ```js
-import { createPointer, LENS, MARKS, VERSION } from './camera-pointer.mjs';
+import { createPointer, DOT_RADIUS, LENS, MARKS, VERSION } from './camera-pointer.mjs';
 ```
 
 - [Options](#options)
@@ -54,7 +54,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `mmPerPixel` | Length of a CSS pixel on the screen in mm |
 | `video`, `outlines` | The video of the camera and the detected marks in it, for a preview. For each mark its outer corner and the ends of both arms, as shares of the width and height. `null` while there is none |
 | `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled |
-| `background` | Darkest background that keeps an automatic exposure short, `null` when any will do |
+| `background`, `backgroundGray` | Darkest background that keeps an automatic exposure short, as a CSS color and as a gray value from 0 to 255. `null` when any will do |
 | `lens`, `curve`, `center` | See [Keeping values](#keeping-values) |
 
 `position()` returns:
@@ -118,6 +118,7 @@ The library stores nothing itself.
 ## Constants
 
 - `MARKS`: how much room the marks take, to keep your own content clear of them. `inset` and `band` are shares of the shorter side of the canvas, `arm` of the side it runs along.
+- `DOT_RADIUS`: radius of the dots that the calibration and `check()` show, as a share of the shorter side of the canvas. The library draws a black disc with four times this radius behind each dot. Keep your own content out of it, the detection needs the dark surroundings.
 - `VERSION`: the version of the built files, helpful in bug reports. `'source'` when the source is used directly.
 - `LENS`: the limits of the calibration, for showing its progress. `minFrames` and `minSide` are the images needed in total and from each side, `fov` the smallest and largest field of view.
 

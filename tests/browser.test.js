@@ -5,13 +5,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { createPointer } from '../src/index.js';
+import { DOT_RADIUS, createPointer } from '../src/index.js';
 import { Camera } from '../src/camera/camera.js';
 import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
 import { CAMERA, LENS } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
 import { GONE, start } from '../examples/shared.js';
-import { drawMarks } from '../src/draw.js';
+import { drawDots, drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 
 function track({
@@ -131,6 +131,9 @@ test('options are checked', () => {
   // Only an exposure the camera controls needs a bright background
   assert.match(make({ inch: 27 })().background, /^rgb/);
   assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().background, null);
+  const { background, backgroundGray: gray } = make({ inch: 27 })();
+  assert.equal(background, `rgb(${gray}, ${gray}, ${gray})`);
+  assert.equal(make({ inch: 27 }, { exposure: 'fixed' })().backgroundGray, null);
   const p = createPointer({ canvas, screen: { inch: 27 }, smoothing: 0.2 });
   p.smoothing = 1;
   assert.equal(p.smoothing, 1);
@@ -431,6 +434,15 @@ for (const [when, steps] of [
     assert.deepEqual(p.left, NOTHING);
   });
 
+test('dots are drawn with the exported radius', () => {
+  const radii = new Set(),
+    ctx = new Proxy(
+      { canvas: { width: 1600, height: 900 }, arc: (x, y, r) => radii.add(r) },
+      { get: (o, key) => o[key] ?? (() => {}), set: () => true },
+    );
+  drawDots(ctx, 1600, 900, 1);
+  assert.equal(Math.min(...radii), DOT_RADIUS * 900);
+});
 test('marks are drawn without the filter and the shadow of the page', () => {
   const kept = { filter: 'blur(4px)', shadowColor: 'red' },
     seen = new Set(),

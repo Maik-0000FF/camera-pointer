@@ -3,7 +3,7 @@
 
 // Checked twice: the compiler compares the use below with the types, running it compares the types with the real interface
 import { test } from 'node:test';
-import { LENS, MARKS, VERSION, createPointer } from '../src/index.js';
+import { DOT_RADIUS, LENS, MARKS, VERSION, createPointer } from '../src/index.js';
 import type { Center, Lens, Pointer, PointerEvents, PointerState } from '../src/index.js';
 
 const MEMBERS: Record<keyof Pointer, true> = {
@@ -13,6 +13,7 @@ const MEMBERS: Record<keyof Pointer, true> = {
   lens: true,
   curve: true,
   background: true,
+  backgroundGray: true,
   mmPerPixel: true,
   video: true,
   stats: true,
@@ -41,6 +42,7 @@ test('types: the same members and events as the real pointer', () => {
   for (const event of Object.keys(EVENTS) as (keyof PointerEvents)[]) pointer.on(event, () => {})();
   if (!(LENS.minFrames > 0 && LENS.minSide > 0 && LENS.fov.length === 2)) throw new Error('LENS');
   if (![MARKS.inset, MARKS.band, MARKS.arm].every(v => v > 0 && v < 1)) throw new Error('MARKS');
+  if (!(DOT_RADIUS > 0 && DOT_RADIUS < 1)) throw new Error('DOT_RADIUS');
   if (VERSION.length === 0) throw new Error('VERSION');
 });
 
