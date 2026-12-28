@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 - The function returned by `on()` returns nothing, as its type says
 - After a page was closed without `stop()`, the camera gets its automatic exposure back also when it cannot set the wanted time exactly
 - An exposure time that the camera rounds a little counts as set
+- With an unknown radius strongly curved screens are found as well, also from close up, at an angle and with one mark covered
 - The image after the marks are found again takes less time, no attempt is wasted on a movement that is long over
 
 ## [0.1.0] - 2026-12-23

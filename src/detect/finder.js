@@ -29,6 +29,9 @@ const PLACES = [
    depth or roll jumps                                 rejected while the last pose is fresh
    tilt jumps                                          the same with a single mark, ok with more, they fix the tilt
    image rows shifted by a fast movement               ok, the skew is estimated as well
+   curve unknown, three or more marks visible          ok at any usual radius, the bend is estimated first
+   curve unknown, fewer marks visible                  ok with a slight bend assumed, the place is less exact.
+                                                       A strong curve from close up may need a third mark
    other bright areas                                  rejected, they are no L or do not fit the pose
    only other bright areas                             none
    empty or dark image                                 dark
@@ -46,6 +49,7 @@ export class MarkFinder {
   }
   reset() {
     this.pose = this.older = this.bend = this.skew = null;
+    this.guess = null; // bend from the points of a search, until it is measured
     this.lastAt = -Infinity;
     this.white = 255;
     this.fresh = this.recent = false;
@@ -81,6 +85,8 @@ export class MarkFinder {
       this.older = null;
       return null;
     }
+    // For the next images, in case this hit has too few marks to measure the bend
+    this.guess = hit.pose[6];
     hit = this.learnBend(hit);
     // Only two poses shortly after each other tell a movement
     this.older = this.fresh ? this.pose : null;
@@ -99,7 +105,7 @@ export class MarkFinder {
   }
   bendNow() {
     const { bend } = this.layout;
-    return bend !== null ? bend : this.bend !== null ? this.bend : POSE.bendStart;
+    return bend ?? this.bend ?? this.guess ?? POSE.bendStart;
   }
   solve(residuals, start, bend, skew, pull = 0) {
     return solvePose(residuals, { halfWidth: this.layout.half.x, cam: this.cam, start, bend, skew, pull });
@@ -281,7 +287,10 @@ export class MarkFinder {
   }
   // Two different marks give a pose without prior knowledge and go first. With a known pose a single one is enough
   match(found, known) {
-    const hit = this.combine(found.filter(c => !c.edge));
+    const { guess } = this,
+      hit = this.combine(found.filter(c => !c.edge));
+    // Only a hit confirms what was tried, see detect
+    this.guess = guess;
     if (hit || !known) return hit;
     for (const [i, c] of found.slice(0, SEARCH.maxMoves).entries()) {
       if (i && this.late()) return null;
@@ -312,7 +321,9 @@ export class MarkFinder {
   // Pose from two different marks. The others join when they are where the pose expects them
   combine(found) {
     const { marks } = this.layout,
-      limit = POSE.maxError * this.unit;
+      limit = POSE.maxError * this.unit,
+      { guess } = this,
+      unknown = this.layout.bend === null && this.bend === null;
     let best = null,
       tries = 0;
     for (const a of found)
@@ -320,6 +331,7 @@ export class MarkFinder {
         if (a.kind >= b.kind || ratio(a.arm, b.arm) > SEARCH.armRatio || ++tries > SEARCH.maxPairs) continue;
         // The first pair always runs, otherwise a slow computer would never find anything
         if (tries > 1 && this.late()) return best;
+        this.guess = guess;
         const used = [a, b],
           across = marks[a.kind].sy !== marks[b.kind].sy;
         let fit = this.solve(pointResiduals(used.flatMap(c => this.pairs(c))), this.roughPose(a), this.bendNow(), across ? NO_SKEW : null);
@@ -333,6 +345,14 @@ export class MarkFinder {
         });
         if (used.length > 2)
           fit = this.solve(pointResiduals(used.flatMap(c => this.pairs(c))), fit.pose, this.bendNow(), fit.skew || NO_SKEW) || fit;
+        // The edges are only found with about the right bend. The points of enough marks already tell it
+        if (unknown && used.length >= POSE.bendMarks) {
+          const free = this.solve(pointResiduals(used.flatMap(c => this.pairs(c))), fit.pose, null, fit.skew || NO_SKEW);
+          if (free) {
+            fit = free;
+            this.guess = free.pose[6];
+          }
+        }
         const hit = this.track(fit.pose, TRACK.reachFound, fit.skew);
         if (!hit || hit.count < SEARCH.minMarks) continue;
         if (!best || hit.count > best.count || (hit.count === best.count && hit.error < best.error)) best = hit;
