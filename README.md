@@ -175,7 +175,7 @@ Something not working, or a camera that behaves strangely? [Open an issue](https
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The picture of Plink Arena is part of that game and under GPL-3.0-or-later.
+MIT. See [LICENSE](LICENSE). The picture of Plink Arena is part of that game and under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt).
 
 ## Author
 
