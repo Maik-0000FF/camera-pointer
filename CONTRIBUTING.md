@@ -48,7 +48,7 @@ camera-pointer follows [Semantic Versioning](https://semver.org/). Before 1.0.0 
 
 A release:
 
-1. Set the version in `package.json`, and give its entry in [`CHANGELOG.md`](CHANGELOG.md) the date.
+1. Set the version in `package.json`, and give its entry in [`CHANGELOG.md`](CHANGELOG.md) the date and a link at the end of the file.
 2. Merge the change into `main` through `dev`, then tag the commit on `main`, for example `v0.2.0`, and push the tag.
 3. The workflow checks everything again, builds the files and signs where they come from. When it is done, create the draft of the release from them:
    ```bash

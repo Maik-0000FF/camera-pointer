@@ -31,3 +31,6 @@ First version.
 - Event `ended` when the camera is unplugged or its permission withdrawn
 - TypeScript types
 - Examples: the smallest page, the calibration, and an inspector that shows everything the library measures
+
+[Unreleased]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Maik-0000FF/camera-pointer/releases/tag/v0.1.0
