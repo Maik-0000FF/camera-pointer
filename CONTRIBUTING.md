@@ -20,7 +20,7 @@ Results that are bad help just as much as good ones. Please do not post pictures
 
 ## Submitting a change
 
-1. Fork the repository and create a branch.
+1. Fork the repository with all its branches (untick **Copy the `main` branch only**) and create a branch from `dev`.
 2. Install the tools. The project uses [pnpm](https://pnpm.io) in the version given in `package.json`:
    ```bash
    pnpm install
@@ -30,7 +30,7 @@ Results that are bad help just as much as good ones. Please do not post pictures
    pnpm check
    ```
    `pnpm format` fixes the formatting.
-4. Open a pull request against the **`main`** branch and describe what you changed and why.
+4. Open a pull request against the **`dev`** branch and describe what you changed and why. GitHub suggests `main`, so change the base branch. `main` only receives the tested state of `dev`.
 
 ## Rules
 
@@ -49,7 +49,7 @@ camera-pointer follows [Semantic Versioning](https://semver.org/). Before 1.0.0 
 A release:
 
 1. Set the version in `package.json`, and give its entry in [`CHANGELOG.md`](CHANGELOG.md) the date.
-2. Commit, then tag the commit, for example `v0.2.0`, and push the tag.
+2. Merge the change into `main` through `dev`, then tag the commit on `main`, for example `v0.2.0`, and push the tag.
 3. The workflow checks everything again, builds the files and signs where they come from. When it is done, create the draft of the release from them:
    ```bash
    gh run download --name release --dir release
