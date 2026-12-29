@@ -74,9 +74,9 @@ await pointer.start(); // asks for the camera
 
 function draw() {
   // draw your own content first
-  pointer.drawMarks();
   const aim = pointer.position(); // { x, y, roll, distance, camera } or null
   if (aim) drawCursor(aim.x, aim.y); // your own function
+  pointer.drawMarks(); // last, so that nothing covers the marks
   requestAnimationFrame(draw);
 }
 draw();

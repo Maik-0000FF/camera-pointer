@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ### Added
 
-- `examples/calibrate.html` shows a cross where the camera points. The cross of all examples has a dark edge, so that it is easier to see
+- `examples/calibrate.html` shows a cross where the camera points
 
 ### Fixed
 
@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 - `stats.fps` and `stats.ms` become `0` when no more images come
 - A calibration reports once more when no more images come, and it ends with `stopped` when the camera cannot be started. `check()` is off then as well
 - `examples/inspect.html` and `examples/calibrate.html` draw on `pointer.background` while the camera controls the exposure. On black the exposure became long and the marks were lost during movements
+- The cross of the examples is drawn below the marks and dots, above them it moved the measured places. It is thin, black on gray and white on black
 
 ## [0.2.0] - 2026-12-28
 

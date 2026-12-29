@@ -3,6 +3,8 @@
 
 // Parts that more than one of the examples needs
 
+import { DOT_RADIUS } from '../src/index.js';
+
 // What a user can do about the most common errors
 const HELP = {
   NotAllowedError: 'Access to the camera was denied. Allow it in the browser and try again.',
@@ -15,14 +17,20 @@ export const helpFor = e => HELP[e.name] || `The camera could not be started (${
 export const GONE = 'The camera is gone. Plug it in and start again.';
 const NO_IMAGE = 'The camera delivers no image. Check its cover or privacy switch and close other programs that use it.';
 
-// Pink with a dark edge, so that it stands out on every ground. Lengths in CSS pixels, gap: from the middle to the arms, size: to their ends
-export const CROSS = { color: '#ec4899', width: 2.5, edge: '#000', edgeWidth: 6.5, gap: 7, size: 26 };
+// Text on pointer.background, which is light gray
+export const TEXT_ON_GRAY = '#1f2937';
+
+// The cross where the camera points. gap: from the middle to the arms, size: to their ends, both in radii of the dots of the library.
+// The arms reach out of the dark surroundings of a dot. width in CSS pixels
+const AIM = { gap: 1, size: 6, width: 1.5, onContent: '#000', onBlack: '#fff' };
 
 // A cross at x and y, turned by roll in degrees
-export function drawCross(ctx, { x, y, roll }, { gap, size } = CROSS) {
+export function drawCross(ctx, { x, y, roll }, { gap, size, width, color }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate((roll * Math.PI) / 180);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
   ctx.beginPath();
   for (const side of [-1, 1]) {
     ctx.moveTo(side * gap, 0);
@@ -30,15 +38,14 @@ export function drawCross(ctx, { x, y, roll }, { gap, size } = CROSS) {
     ctx.moveTo(0, side * gap);
     ctx.lineTo(0, side * size);
   }
-  for (const [color, width] of [
-    [CROSS.edge, CROSS.edgeWidth],
-    [CROSS.color, CROSS.width],
-  ]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  }
+  ctx.stroke();
   ctx.restore();
+}
+// Call it before pointer.drawMarks(): above the marks and dots the cross would disturb the measurement.
+// aim: from pointer.position(), background: color below the cross, null for black
+export function drawAim(ctx, aim, { width, height }, background) {
+  const r = DOT_RADIUS * Math.min(width, height);
+  drawCross(ctx, aim, { gap: AIM.gap * r, size: AIM.size * r, width: AIM.width, color: background ? AIM.onContent : AIM.onBlack });
 }
 
 // Starts the pointer. As long as no image comes, the element note says so

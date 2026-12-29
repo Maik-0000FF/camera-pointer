@@ -87,15 +87,17 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent); }
 </form>
 <script type="module">
 import { LENS, createPointer } from '../src/index.js';
-import { CROSS, GONE, curveChoice, drawCross, helpFor, start } from './shared.js';
+import { GONE, TEXT_ON_GRAY, curveChoice, drawAim, drawCross, helpFor, start } from './shared.js';
 
-const COLOR = { ground: '#000', grid: '#17202c', axis: '#2b3a4e', ring: '#33475f', label: '#7f90a8', screen: '#d5dde8', lens: '#7dd3fc', aim: CROSS.color, mark: '#22c55e', good: '#22c55e', fair: '#fbbf24', bad: '#f87171' };
+// Colors that the page uses as well come from its style
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLOR = { ground: '#000', grid: '#17202c', axis: '#2b3a4e', ring: '#33475f', label: '#7f90a8', screen: css('--text'), lens: '#7dd3fc', aim: css('--accent'), mark: css('--good'), good: css('--good'), fair: css('--fair'), bad: css('--bad') };
 // The same on pointer.background, which is light gray: darker, so that they stay readable
-const ON_GRAY = { grid: '#8b929c', axis: '#6b7280', ring: '#4b5563', label: '#1f2937', good: '#0f4423', fair: '#5c330e', bad: '#751818' };
+const ON_GRAY = { grid: '#8b929c', axis: '#6b7280', ring: '#4b5563', label: TEXT_ON_GRAY, good: '#0f4423', fair: '#5c330e', bad: '#751818' };
 // Lengths on the test pattern in mm. Limits of the error for green and yellow, arrows are drawn so many times longer than the error
 const PATTERN = { grid: 50, rings: [25, 50, 100, 150], good: 0.5, fair: 1.5, magnify: 20 };
 // Sizes in CSS pixels. ring: around each dot, as a share of the shorter side, far enough not to disturb the measurement
-const DRAW = { ring: 0.05, label: 14, small: { gap: CROSS.gap, size: CROSS.size / 2 }, line: 1.5, bold: 2.5, font: '12px ui-monospace, monospace' };
+const DRAW = { ring: 0.05, label: 14, above: 5, cross: { gap: 7, size: 13, width: 1.5 }, line: 1.5, bold: 2.5, font: '12px ui-monospace, monospace' };
 // Share by which a displayed error follows the measured one, height per width of the sketches, margin and shortest depth shown in mm
 const FOLLOW = 0.15,
   SKETCH = { ratio: 0.9, margin: 80, depth: 700, camera: 6 };
@@ -149,7 +151,7 @@ const grade = (mm, colors) => (mm <= PATTERN.good ? colors.good : mm <= PATTERN.
 const known = () => errors.filter(e => e.off);
 const sizeOf = off => Math.hypot(off.x, off.y);
 
-// Grid and rings below the marks, errors and pointer above them
+// Grid, rings and pointer below the marks, errors above them
 function drawPattern(aim) {
   // Dark content would lead to long exposures while the camera controls them
   const { background } = pointer,
@@ -168,6 +170,7 @@ function drawPattern(aim) {
     circle(c, x, y, r, colors.ring);
     text(c, `${mm} mm`, x + r * Math.SQRT1_2 + 4, y - r * Math.SQRT1_2 - 4, colors.label, 'left');
   }
+  if (aim) drawAim(c, aim, { width: w, height: h }, background);
   pointer.drawMarks();
   const ring = Math.min(w, h) * DRAW.ring;
   for (const { x: dx, y: dy, off } of errors) {
@@ -179,9 +182,9 @@ function drawPattern(aim) {
     circle(c, dx, dy, ring, color);
     // Shows the direction of the error, outside of the dot
     if (size) line(c, [1, far].map(k => [dx + (off.x / size) * ring * k, dy + (off.y / size) * ring * k]), color, DRAW.bold);
-    text(c, `${size.toFixed(2)} mm`, dx, dy + ring + DRAW.label, color);
+    // Towards the middle, on the other side the dark surroundings of the marks may be
+    text(c, `${size.toFixed(2)} mm`, dx, dy > y ? dy - ring - DRAW.above : dy + ring + DRAW.label, color);
   }
-  if (aim) drawCross(c, aim);
 }
 function drawImage() {
   const { video, outlines } = pointer;
@@ -190,7 +193,7 @@ function drawImage() {
   c.drawImage(video, 0, 0, w, h);
   for (const [corner, across, down] of outlines || []) line(c, [across, corner, down].map(p => [p.x * w, p.y * h]), COLOR.mark, DRAW.bold);
   const at = pointer.center;
-  drawCross(c, { x: at.x * w, y: at.y * h, roll: 0 }, DRAW.small);
+  drawCross(c, { x: at.x * w, y: at.y * h, roll: 0 }, { ...DRAW.cross, color: COLOR.aim });
 }
 /* Where the camera is and where it points, true to scale. The screen is at the top (from above) or on the left (from the side).
    half: half the size of the screen in mm, place: of the camera along the screen, target: of the aim along the screen */

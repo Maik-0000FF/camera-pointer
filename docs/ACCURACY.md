@@ -43,6 +43,16 @@ At the end the page shows the distance from the lens to the center of the screen
 
 If the errors grow towards the edges, the diagonal, the curve or the field of view is not right yet.
 
+## A cross that does not disturb
+
+The library measures the marks and dots in the camera image. Whatever covers a part of them moves the place it finds: a cross with a wide edge above a dot moves it by up to 0.35 mm in a calculation, more than the usual error. The cross of the examples is therefore made like this, and a cross of your own should be as well:
+
+- **Below the marks and dots:** draw it before `drawMarks()`. The library then draws the marks and dots with their black surroundings above it.
+- **Long arms:** they reach out of the black disc around a dot, so you still see where you aim when the cross is right on it.
+- **Thin, black on gray and white on black:** easy to see on both, and it hides little of your content. Inverting the colors would not work, because gray inverted is gray again.
+
+`drawAim()` in `examples/shared.js` draws it.
+
 ## Exposure
 
 While the camera takes an image, your hand keeps moving. With a long exposure the marks smear until they are no longer found. **8 ms works well.**
