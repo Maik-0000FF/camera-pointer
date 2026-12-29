@@ -205,6 +205,7 @@ function page(t) {
       else found.resolve();
       await settle();
     },
+    waits: name => waiting.some(w => w.name === name),
     // Cameras still on and videos still in the page
     get left() {
       return { cameras: streams.filter(s => s.live).length, videos: videos.size };
@@ -354,8 +355,9 @@ test('pointer: a start after stop() does not share the stopped one', async t => 
   pointer.stop();
 });
 /* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
-   Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running */
-function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true } = {}) {
+   Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running
+   slow: ms until the old setting is back after stop(), Infinity for never. Fixing the exposure is not delayed */
+function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true, slow = 0 } = {}) {
   const p = page(t),
     now = { exposureMode: mode, exposureTime: time },
     { getUserMedia } = navigator.mediaDevices;
@@ -368,6 +370,8 @@ function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = fal
     camera.applyConstraints = async ({ advanced: [c] }) => {
       if (hangs && fixed) return new Promise(() => {});
       if (!camera.live) throw new Error('camera is off');
+      if (slow && fixed && (c.exposureMode === 'continuous' || c.exposureTime === time))
+        await new Promise(r => slow < Infinity && setTimeout(r, slow));
       Object.assign(now, c);
       fixed ||= c.exposureTime === 80;
     };
@@ -393,6 +397,90 @@ for (const [name, given, expected] of [
     for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
     assert.deepEqual(p.left, NOTHING);
   });
+/* start() right after stop(), while the camera is slow to take its old setting back
+   Exposure before             Next start by       While it runs    After the last stop()
+   automatic                   the same pointer    fixed            automatic
+   automatic                   a new pointer       fixed            automatic
+   manual, time of its own     the same pointer    fixed            that time
+   manual, time of its own     a new pointer       fixed            that time */
+const SLOW = 60;
+async function begin(pointer, p, wait) {
+  const started = pointer.start();
+  for (const s of ['permission', 'play']) await soon(p, wait, s);
+  await started;
+  return pointer;
+}
+// Goes on as soon as something waits for the step
+async function soon(p, wait, name) {
+  for (let i = 0; i < 100; i++) {
+    if (p.waits(name)) return p.go(name);
+    await wait(5);
+  }
+  assert.fail(`nothing waits for ${name}`);
+}
+for (const [name, given, expected] of [
+  ['automatic', {}, { exposureMode: 'continuous' }],
+  ['manual with a time of its own', { mode: 'manual', time: 250 }, { exposureMode: 'manual', exposureTime: 250 }],
+])
+  for (const [who, next] of [
+    ['the same pointer', pointer => pointer],
+    ['a new pointer', running],
+  ])
+    test(`exposure: ${who} starts right after stop(), before it was ${name}`, async t => {
+      const { p, now, wait } = settingsPage(t, { ...given, slow: SLOW }),
+        first = await begin(running(), p, wait);
+      first.stop();
+      const second = await begin(next(first), p, wait);
+      await wait(2 * SLOW);
+      assert.deepEqual([second.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
+      second.stop();
+      await wait(2 * SLOW);
+      for (const [key, value] of Object.entries(expected)) assert.equal(now[key], value);
+      assert.deepEqual(p.left, NOTHING);
+    });
+test('exposure: another pointer stops while the next start waits', async t => {
+  const { p, now, wait } = settingsPage(t, { slow: SLOW }),
+    [first, second] = [await begin(running(), p, wait), await begin(running(), p, wait)];
+  first.stop();
+  const next = begin(running(), p, wait);
+  await wait(SLOW / 2);
+  second.stop();
+  const third = await next;
+  await wait(2 * SLOW);
+  assert.deepEqual([third.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
+  third.stop();
+  await wait(2 * SLOW);
+  assert.deepEqual(p.left, NOTHING);
+});
+test('exposure: the next start does not wait longer than the limit', async t => {
+  const { p, wait } = settingsPage(t, { slow: Infinity }),
+    pointer = await begin(running(), p, wait);
+  pointer.stop();
+  const from = performance.now();
+  await begin(pointer, p, wait);
+  const took = performance.now() - from;
+  // Timers may fire a little early, and a busy computer is late
+  assert.ok(took > CAMERA.restoreMs - 20 && took < 2 * CAMERA.restoreMs, `${took} ms`);
+  assert.equal(pointer.exposure, 'fixed');
+  pointer.stop();
+  await wait(CAMERA.restoreMs + 50);
+  assert.deepEqual(p.left, NOTHING);
+});
+test('exposure: stopped again while it waits for the camera to be set back', async t => {
+  const { p, wait } = settingsPage(t, { slow: SLOW }),
+    pointer = running(),
+    started = pointer.start();
+  for (const s of ['permission', 'play']) await p.go(s);
+  await started;
+  pointer.stop();
+  let resolved = false;
+  pointer.start().then(() => (resolved = true));
+  pointer.stop();
+  await wait(2 * SLOW);
+  assert.equal(p.waits('permission'), false);
+  assert.deepEqual([resolved, pointer.state], [true, 'off']);
+  assert.deepEqual(p.left, NOTHING);
+});
 test('exposure: set back after stop(), the browser does not tell the mode', async t => {
   const { p, now, wait } = settingsPage(t, { tells: false }),
     pointer = running(),

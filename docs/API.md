@@ -40,7 +40,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | Member | Meaning |
 |---|---|
-| `start()` | Asks for the camera. Rejects when it cannot be started, a calibration ends then and `check()` is off. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
+| `start()` | Asks for the camera. Rejects when it cannot be started, a calibration ends then and `check()` is off. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. Right after `stop()` it first waits until the camera has its exposure back, 0.3 s at most, and then opens it again. Such a restart can take more than half a second. When another pointer takes over the same camera, stop the old one first, otherwise the exposure the camera had before may be lost. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
 | `stop()` | Camera off. Ends a calibration and turns `check()` off |
 | `drawMarks()` | Draws the marks. Call it in every frame, after your own content. In a pause you can leave it out, the marks keep their brightness. A `clip()` that is active cuts the marks as well |
 | `position(now)` | Where the camera points, or `null` while the marks are not detected, see below. `now` is a time like `performance.now()`, by default the present |
