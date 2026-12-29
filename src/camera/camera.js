@@ -32,6 +32,7 @@ export class Camera {
      camera delivers                                         resolves     onImage for every image
      no camera, no permission, video does not play           rejects      camera off
      camera is on but delivers no image                      may wait     camera on, onOpen was called
+     camera does not answer to the exposure setting          resolves     as usual, after CAMERA.fixMs, see fix()
      stop() before start() is done                           resolves     camera off, also when a later step fails
      stop() and a new start() while the first one waits      resolves     only the camera of the new start is on
      start() right after stop()                              resolves     as usual, at most CAMERA.restoreMs after the last stop()
@@ -71,10 +72,8 @@ export class Camera {
       });
       if (this.exposureMs) {
         this.before = exposureOf(track, this.exposureMs);
-        const { result } = await fixExposure(track, this.exposureMs, current);
+        await this.fix(track, current);
         if (!current()) return;
-        this.exposure = result === 'fixed' ? 'fixed' : 'auto';
-        if (result !== 'fixed') this.before = null;
       }
       const v = (this.video = document.createElement('video'));
       v.muted = v.playsInline = true;
@@ -90,6 +89,28 @@ export class Camera {
       if (!current()) return;
       this.stop();
       throw e;
+    }
+  }
+  /* Fixes the exposure, but waits for CAMERA.fixMs at most. current: false once the camera was stopped
+     The camera answers                 exposure                              stop() sets it back, trying for CAMERA.restoreMs at most
+     in time, fixed                     'fixed'                               yes
+     in time, refused or unsupported    'auto'                                no, fixExposure has done it
+     too late, fixed                    'auto' at first, then 'fixed'         yes
+     too late, refused                  'auto'                                until the answer, afterwards no, as above
+     never                              'auto'                                yes, it may still have taken the setting
+     after stop()                       'auto', a new start is not touched    has tried it already */
+  async fix(track, current) {
+    let limit;
+    const late = new Promise(done => (limit = setTimeout(done, CAMERA.fixMs))),
+      fixed = fixExposure(track, this.exposureMs, current).then(({ result }) => {
+        if (!current()) return;
+        this.exposure = result === 'fixed' ? 'fixed' : 'auto';
+        if (result !== 'fixed') this.before = null;
+      });
+    try {
+      await Promise.race([fixed, late]);
+    } finally {
+      clearTimeout(limit);
     }
   }
   watch(run, onImage) {

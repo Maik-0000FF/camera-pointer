@@ -15,7 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ### Fixed
 
-- `start()` right after `stop()` waits until the camera has its exposure back, 0.3 s at most. Otherwise a fixed time of its own could be lost, or `exposure` could say `fixed` while the camera controls it. With a camera that takes longer to set it back this can still happen
+- `start()` no longer waits forever when the camera does not respond to the exposure setting, it goes on after one second. `exposure` is `auto` then, and becomes `fixed` if the camera responds later
+- After `stop()` a slow camera has 1 s instead of 0.3 s to get its exposure back, so that it does not stay dark
+- `start()` right after `stop()` waits until the camera has its exposure back, 1 s at most. Otherwise a fixed time of its own could be lost, or `exposure` could say `fixed` while the camera controls it. With a camera that takes longer to set it back this can still happen
 - `screen.curve` refuses a radius that is too small to calculate with, instead of using a larger one. The limit is 0.56 times the diagonal, usual screens are far above it
 - The marks are followed without a new search when the camera image gets darker, and the place stays exact
 - `stats.fps` and `stats.ms` become `0` when no more images come

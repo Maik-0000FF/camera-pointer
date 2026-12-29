@@ -40,7 +40,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 
 | Member | Meaning |
 |---|---|
-| `start()` | Asks for the camera. Rejects when it cannot be started, a calibration ends then and `check()` is off. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. Right after `stop()` it first waits until the camera has its exposure back, 0.3 s at most, and then opens it again. Such a restart can take more than half a second. When another pointer takes over the same camera, stop the old one first, otherwise the exposure the camera had before may be lost. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
+| `start()` | Asks for the camera. Rejects when it cannot be started, a calibration ends then and `check()` is off. While the pointer runs, a call changes nothing. A second call shares the result of a start that is not done yet. Right after `stop()` it first waits until the camera has its exposure back, 1 s at most, and then opens it again. Such a restart can take more than half a second. When another pointer takes over the same camera, stop the old one first, otherwise the exposure the camera had before may be lost. When the camera does not respond to the exposure setting, it goes on after 1 s. It may wait as long as the camera delivers no image, the state is `none` then. It resolves with the state `off` when the pointer was stopped or the camera ended meanwhile |
 | `stop()` | Camera off. Ends a calibration and turns `check()` off |
 | `drawMarks()` | Draws the marks. Call it in every frame, after your own content. In a pause you can leave it out, the marks keep their brightness. A `clip()` that is active cuts the marks as well |
 | `position(now)` | Where the camera points, or `null` while the marks are not detected, see below. `now` is a time like `performance.now()`, by default the present |
@@ -53,8 +53,8 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `stats` | `fps`, `ms` per image, `inWorker`, `error` in image pixels, `curve`: how well it works at the moment. The last two are `null` while nothing is detected, `fps` and `ms` are `0` while no images come |
 | `mmPerPixel` | Length of a CSS pixel on the screen in mm |
 | `video`, `outlines` | The video of the camera and the detected marks in it, for a preview. For each mark its outer corner and the ends of both arms, as shares of the width and height. `null` while there is none |
-| `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled |
-| `background`, `backgroundGray` | Darkest background that keeps an automatic exposure short, as a CSS color and as a gray value from 0 to 255. `null` when any will do |
+| `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled. With a camera that is slow to answer it can become `'fixed'` only after `start()` |
+| `background`, `backgroundGray` | Darkest background that keeps an automatic exposure short, as a CSS color and as a gray value from 0 to 255. `null` when any will do. Read it in every frame, it can still become `null` after `start()`, together with `exposure` |
 | `lens`, `curve`, `center` | See [Keeping values](#keeping-values) |
 
 `position()` returns:
