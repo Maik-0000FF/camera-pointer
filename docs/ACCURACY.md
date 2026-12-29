@@ -37,11 +37,21 @@ At the end the page shows the distance from the lens to the center of the screen
 
 ## Checking it
 
-`examples/inspect.html` shows how accurate the pointer is on your screen, see [how to start it](../README.md#examples). Aim at the test pattern: each dot shows how far the calculated place is from the real one, green up to 0.5 mm, yellow up to 1.5 mm, red above. A short line shows the direction, twenty times longer than the error.
+`examples/inspect.html` shows how accurate the pointer is on your screen, see [how to start it](../README.md#examples). Aim at the test pattern: each dot shows how far the calculated place is from the real one, green up to 0.5 mm, yellow (brown on the gray background) up to 1.5 mm, red above. The larger the error, the thicker the ring. A short line shows the direction, twenty times longer than the error. It ends at the black edge of the marks.
 
 ![The inspector with the error at each dot](assets/inspector.webp)
 
 If the errors grow towards the edges, the diagonal, the curve or the field of view is not right yet.
+
+## A cross that does not disturb
+
+The library measures the marks and dots in the camera image. Whatever covers a part of them moves the place it finds: a cross with a wide edge above a dot moves it by up to 0.35 mm in a calculation, more than the usual error. The cross of the examples is therefore made like this, and a cross of your own should be as well:
+
+- **Below the marks and dots:** draw it before `drawMarks()`. The library then draws the marks and dots with their black surroundings above it.
+- **Long arms:** they reach out of the black disc around a dot, so you still see where you aim when the cross is right on it.
+- **Thin, black on gray and white on black:** easy to see on both, and it hides little of your content. Inverting the colors would not work, because gray inverted is gray again.
+
+`drawAim()` in `examples/shared.js` draws it.
 
 ## Exposure
 

@@ -8,9 +8,9 @@ import { test } from 'node:test';
 import { DOT_RADIUS, createPointer } from '../src/index.js';
 import { Camera } from '../src/camera/camera.js';
 import { exposureOf, fixExposure, restoreExposure } from '../src/camera/exposure.js';
-import { CAMERA, LENS, MM_PER_INCH, POSE } from '../src/config.js';
+import { CAMERA, DOTS, LENS, MM_PER_INCH, POSE } from '../src/config.js';
 import { FORBIDDEN } from '../eslint.config.js';
-import { GONE, helpFor, start } from '../examples/shared.js';
+import { GONE, drawAim, helpFor, start } from '../examples/shared.js';
 import { drawDots, drawMarks } from '../src/draw.js';
 import { Motion } from '../src/motion.js';
 import { camOf, poseAt } from './scene.js';
@@ -747,6 +747,43 @@ test('motion: more smoothing passes on less of the noise', () => {
     return sum;
   };
   assert.ok(shake(0) > 1.5 * shake(0.6) && shake(0.6) > 1.2 * shake(1), [0, 0.6, 1].map(shake).join(' '));
+});
+
+/* drawAim() of the examples
+   Background       Cross
+   a light color    black
+   null, so black   white */
+for (const [name, background, color] of [
+  ['black on a light background', '#aaa', '#000'],
+  ['white on black', null, '#fff'],
+])
+  test(`examples: the cross is ${name} and reaches out of the surroundings of a dot`, () => {
+    const ends = [],
+      nothing = () => {},
+      add = (x, y) => ends.push(Math.hypot(x, y)),
+      ctx = {
+        save: nothing,
+        restore: nothing,
+        translate: nothing,
+        rotate: nothing,
+        beginPath: nothing,
+        stroke: nothing,
+        moveTo: add,
+        lineTo: add,
+      },
+      [width, height] = [1920, 1080];
+    drawAim(ctx, { x: 100, y: 100, roll: 0 }, { width, height }, background);
+    assert.equal(ctx.strokeStyle, color);
+    assert.equal(ends.length, 8);
+    assert.ok(Math.max(...ends) > 1.25 * DOTS.clear * DOT_RADIUS * height);
+  });
+test('examples: the cross is drawn before the marks, so that it does not cover them', () => {
+  for (const page of ['basic', 'calibrate', 'inspect']) {
+    const source = readFileSync(new URL(`../examples/${page}.html`, import.meta.url), 'utf8'),
+      [cross, marks] = ['drawAim(', 'pointer.drawMarks('].map(call => source.split(call));
+    assert.deepEqual([cross.length, marks.length], [2, 2], page);
+    assert.ok(cross[0].length < marks[0].length, page);
+  }
 });
 
 test('nothing is stored and nothing is sent', () => {
