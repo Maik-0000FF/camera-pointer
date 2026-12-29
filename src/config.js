@@ -5,14 +5,17 @@
    image are pixels at REFERENCE_WIDTH and scale with the real width of the image. */
 export const REFERENCE_WIDTH = 1280;
 
+// Longest time a camera has to answer to an exposure setting in ms. The same for fixing and setting back, otherwise a slow camera is fixed but not set back
+const ANSWER_MS = 1000;
+
 export const CAMERA = {
   width: 1280,
   height: 720,
   fps: 30,
   exposureMs: 8, // short enough to keep fast movements sharp
   silentMs: 1000, // without a new image for so long the camera counts as frozen
-  fixMs: 1000, // longest time start() waits for the camera to fix its exposure
-  restoreMs: 1000, // longest time the camera stays on after stop() to get its exposure back, the next start() waits for it. As long as fixMs, otherwise a slow camera is fixed but not set back
+  fixMs: ANSWER_MS, // longest time start() waits for the camera to fix its exposure
+  restoreMs: ANSWER_MS, // longest time the camera stays on after stop() to get its exposure back, the next start() waits for it
   fov: 70, // horizontal field of view of a common webcam in degrees, until it is calibrated
 };
 

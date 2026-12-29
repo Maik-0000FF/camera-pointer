@@ -575,7 +575,10 @@ test('exposure: a slow camera that answers in time is fixed at once and set back
     pointer = running(),
     started = pointer.start();
   await soon(p, wait, 'permission');
-  await wait(2 * slow);
+  await wait(slow);
+  // Still waiting for the answer
+  assert.equal(p.waits('play'), false);
+  await wait(slow);
   await soon(p, wait, 'play');
   await started;
   assert.deepEqual([pointer.exposure, now], ['fixed', { exposureMode: 'manual', exposureTime: 80 }]);
