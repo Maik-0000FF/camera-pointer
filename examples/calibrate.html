@@ -12,9 +12,11 @@ SPDX-License-Identifier: MIT
 <link rel="icon" type="image/svg+xml" href="../docs/assets/logo.svg">
 <title>camera-pointer: calibration</title>
 <style>
-body { margin: 0; overflow: hidden; background: #000; color: #9aa5b4; font: 20px/1.5 system-ui, sans-serif; }
+:root { --ground: #000; --text: #9aa5b4; --text-on-gray: #1f2937; }
+body { margin: 0; overflow: hidden; background: var(--ground); color: var(--text); font: 20px/1.5 system-ui, sans-serif; }
 canvas { display: block; width: 100vw; height: 100vh; }
 #text { position: fixed; left: 0; right: 0; top: 57%; text-align: center; white-space: pre-line; }
+#text.on-gray { color: var(--text-on-gray); }
 form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 24px; background: #15181d; border-radius: 8px; color: #b8c0ca; }
 label { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
 input, select { width: 90px; font: inherit; }
@@ -40,8 +42,8 @@ button { width: 100%; padding: 8px; font: inherit; }
   <p><a href="privacy.html">Privacy</a></p>
 </form>
 <script type="module">
-import { LENS, createPointer } from '../src/index.js';
-import { GONE, curveChoice, helpFor, start } from './shared.js';
+import { DOT_RADIUS, LENS, createPointer } from '../src/index.js';
+import { GONE, curveChoice, drawCross, helpFor, start } from './shared.js';
 
 const RESULTS = {
   flat: 'The directions were too similar. Move further to the sides.',
@@ -49,6 +51,8 @@ const RESULTS = {
   poor: 'The dots do not fit together. Are the diagonal and the shape of the screen right?',
   vague: 'The field of view is still uncertain. Measure from steeper angles.',
 };
+// In radii of the dots. The arms reach out of the dark surroundings of the dot in the center, but not to the text
+const AIM = { gap: 1, size: 6 };
 const canvas = document.getElementById('view'),
   ctx = canvas.getContext('2d'),
   form = document.getElementById('form'),
@@ -58,15 +62,28 @@ const curveOf = curveChoice(form);
 
 function draw() {
   if (!pointer) return;
-  canvas.width = innerWidth * devicePixelRatio;
-  canvas.height = innerHeight * devicePixelRatio;
+  const ratio = devicePixelRatio;
+  canvas.width = innerWidth * ratio;
+  canvas.height = innerHeight * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  // Dark content would lead to long exposures while the camera controls them. The canvas starts empty, without a background the page shows through
+  const { background } = pointer;
+  text.classList.toggle('on-gray', background !== null);
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+  }
+  // Below the marks and dots, above them it would disturb the measurement
+  const aim = pointer.position(),
+    r = DOT_RADIUS * Math.min(innerWidth, innerHeight);
+  if (aim) drawCross(ctx, aim, { gap: AIM.gap * r, size: AIM.size * r });
   pointer.drawMarks();
   requestAnimationFrame(draw);
 }
 function showProgress({ frames, needed, sides, missing, side }) {
   text.textContent = [
     missing.length ? `Move the whole camera: ${missing.join(', ')}` : 'A few more directions',
-    'Keep aiming at the center and hold still for a moment',
+    'Keep the cross on the dot in the center and hold still for a moment',
     `Camera stands now: ${pointer.state === 'ok' ? side || 'in front' : `not known, marks not detected (${pointer.state})`}   ${Object.entries(sides).map(([s, n]) => `${s} ${Math.min(n, LENS.minSide)}/${LENS.minSide}`).join('   ')}   total ${frames}/${needed}`,
   ].join('\n');
 }

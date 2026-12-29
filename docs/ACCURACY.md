@@ -37,7 +37,7 @@ At the end the page shows the distance from the lens to the center of the screen
 
 ## Checking it
 
-`examples/inspect.html` shows how accurate the pointer is on your screen, see [how to start it](../README.md#examples). Aim at the test pattern: each dot shows how far the calculated place is from the real one, green up to 0.5 mm, yellow up to 1.5 mm, red above. A short line shows the direction, twenty times longer than the error.
+`examples/inspect.html` shows how accurate the pointer is on your screen, see [how to start it](../README.md#examples). Aim at the test pattern: each dot shows how far the calculated place is from the real one, green up to 0.5 mm, yellow (brown on the gray background) up to 1.5 mm, red above. A short line shows the direction, twenty times longer than the error.
 
 ![The inspector with the error at each dot](assets/inspector.webp)
 
