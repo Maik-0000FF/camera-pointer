@@ -22,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 - `examples/inspect.html` and `examples/calibrate.html` draw on `pointer.background` while the camera controls the exposure. On black the exposure became long and the marks were lost during movements
 - The cross of the examples is drawn below the marks and dots, above them it moved the measured places. It is thin, black on gray and white on black
 - The lines for the errors in `examples/inspect.html` no longer cover the marks
-- `examples/calibrate.html` and `examples/basic.html` show readable messages when the camera is lost
+- `examples/calibrate.html` and `examples/basic.html` show readable messages when the camera is lost. The values of a finished calibration stay on the page
 
 ## [0.2.0] - 2026-12-28
 
