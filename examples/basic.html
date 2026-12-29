@@ -25,11 +25,10 @@ a { color: #f472b6; }
 <div id="box"><p id="note" role="status"></p><button id="start" type="button">Start the camera</button><p><a href="privacy.html">Privacy</a></p></div>
 <script type="module">
 import { createPointer } from '../src/index.js';
-import { GONE, helpFor, start } from './shared.js';
+import { GONE, drawAim, helpFor, start } from './shared.js';
 
 // Enter the values of your screen and camera, see README.md
 const SCREEN = { inch: 27, curve: 0 };
-const CROSS = { size: 24, width: 3, color: '#be185d' };
 const FALLBACK = '#aaa';
 
 const canvas = document.getElementById('view'),
@@ -46,25 +45,20 @@ function draw() {
   canvas.height = innerHeight * ratio;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   // Your own content comes first
-  ctx.fillStyle = pointer.background || FALLBACK;
+  const background = pointer.background || FALLBACK;
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, innerWidth, innerHeight);
+  const aim = pointer.position();
+  if (aim) drawAim(ctx, aim, { width: innerWidth, height: innerHeight }, background);
+  // Last, so that nothing covers the marks
   pointer.drawMarks();
-  const p = pointer.position();
-  if (p) {
-    ctx.strokeStyle = CROSS.color;
-    ctx.lineWidth = CROSS.width;
-    ctx.beginPath();
-    ctx.moveTo(p.x - CROSS.size, p.y);
-    ctx.lineTo(p.x + CROSS.size, p.y);
-    ctx.moveTo(p.x, p.y - CROSS.size);
-    ctx.lineTo(p.x, p.y + CROSS.size);
-    ctx.stroke();
-  }
   requestAnimationFrame(draw);
 }
 
 pointer.on('state', state => (document.title = `camera-pointer: ${state}`));
 pointer.on('ended', () => {
+  // Setting the size empties the canvas, the text is made for the dark page
+  canvas.width = innerWidth;
   box.hidden = false;
   note.textContent = GONE;
 });

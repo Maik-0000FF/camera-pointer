@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { MOTION } from './config.js';
+import { MOTION, SECOND } from './config.js';
 
 // One euro filter: smooths a resting value and gives way when it moves fast
 class Smooth {
@@ -48,21 +48,21 @@ export class Motion {
     this.seenAt = this.drawnAt = -Infinity;
   }
   visible(now) {
-    return now - this.seenAt < MOTION.lostAfter * 1000;
+    return now - this.seenAt < MOTION.lostAfter * SECOND;
   }
   push(values, now) {
     if (!this.filters || !this.visible(now)) {
       this.filters = values.map(() => new Smooth());
       this.pos = null;
     }
-    const dt = (now - this.seenAt) / 1000;
+    const dt = (now - this.seenAt) / SECOND;
     values.forEach((v, i) => this.filters[i].step(v, dt, this.set.speedCutoff));
     this.seenAt = now;
   }
   at(now) {
     if (!this.filters || !this.visible(now)) return null;
     const { spring, lead } = this.set,
-      age = Math.max(0, now - this.seenAt) / 1000,
+      age = Math.max(0, now - this.seenAt) / SECOND,
       predicting = age < MOTION.leadSpan,
       ahead = lead + Math.min(age, MOTION.leadSpan),
       goal = this.filters.map(f => f.x + f.v * ahead),
@@ -73,7 +73,7 @@ export class Motion {
       this.drawnAt = now;
       return this.pos;
     }
-    const dt = Math.max(0, now - this.drawnAt) / 1000,
+    const dt = Math.max(0, now - this.drawnAt) / SECOND,
       decay = Math.exp(-spring * dt);
     this.drawnAt = now;
     // Critically damped spring towards a goal that moves on with its own speed

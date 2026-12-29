@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { LENS } from '../config.js';
+import { LENS, SECOND } from '../config.js';
 import { standAngle, viewAngle } from '../pose/geometry.js';
 import { dotPlaces, findDot } from './dots.js';
 import { calibrateLens } from './lens.js';
@@ -27,6 +27,10 @@ export class LensSession {
     this.side = null; // where the camera stands now
     this.last = null;
   }
+  // The camera is not seen any more
+  pause() {
+    this.side = this.last = null;
+  }
   // Sides that still need images
   get missing() {
     return SIDES.filter(s => this.sides[s] < LENS.minSide);
@@ -40,7 +44,7 @@ export class LensSession {
     this.last = found && aim ? { x: aim.x, y: aim.y, at: now } : null;
     this.side = found ? sideOf(standAngle(found.pose)) : null;
     if (!before || !this.last) return null;
-    const speed = (Math.hypot(aim.x - before.x, aim.y - before.y) * mmPerPixel) / ((now - before.at) / 1000);
+    const speed = (Math.hypot(aim.x - before.x, aim.y - before.y) * mmPerPixel) / ((now - before.at) / SECOND);
     if (!(speed <= LENS.maxSpeed)) return null;
     const view = viewAngle(found.pose);
     if (this.frames.some(f => Math.hypot(f.view[0] - view[0], f.view[1] - view[1]) < LENS.minStep)) return null;

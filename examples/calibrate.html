@@ -14,12 +14,14 @@ SPDX-License-Identifier: MIT
 <style>
 body { margin: 0; overflow: hidden; background: #000; color: #9aa5b4; font: 20px/1.5 system-ui, sans-serif; }
 canvas { display: block; width: 100vw; height: 100vh; }
-#text { position: fixed; left: 0; right: 0; top: 57%; text-align: center; white-space: pre-line; }
+/* Narrow enough to stay between the dots at the sides, in small windows small enough to stay above the lower ones */
+#text { position: fixed; left: 14vw; right: 14vw; top: 57%; font-size: min(20px, 2.9vh); text-align: center; white-space: pre-wrap; }
 form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 24px; background: #15181d; border-radius: 8px; color: #b8c0ca; }
 label { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
 input, select { width: 90px; font: inherit; }
 select { width: auto; }
 form { width: 420px; }
+#note { white-space: pre-line; }
 form p { margin: 12px 0; font-size: 16px; }
 a { color: #f472b6; }
 button { width: 100%; padding: 8px; font: inherit; }
@@ -36,12 +38,13 @@ button { width: 100%; padding: 8px; font: inherit; }
     <label>Radius in mm <input name="curve" type="number" min="500" max="5000" step="50" value="1500" required></label>
     <p>The number before the R in the data sheet, such as 1500 for 1500R. The smaller, the stronger the curve.</p>
   </div>
+  <p id="note" role="status"></p>
   <button>Start the calibration</button>
   <p><a href="privacy.html">Privacy</a></p>
 </form>
 <script type="module">
 import { LENS, createPointer } from '../src/index.js';
-import { GONE, curveChoice, helpFor, start } from './shared.js';
+import { GONE, TEXT_ON_GRAY, curveChoice, drawAim, helpFor, start } from './shared.js';
 
 const RESULTS = {
   flat: 'The directions were too similar. Move further to the sides.',
@@ -52,39 +55,56 @@ const RESULTS = {
 const canvas = document.getElementById('view'),
   ctx = canvas.getContext('2d'),
   form = document.getElementById('form'),
-  text = document.getElementById('text');
-let pointer = null;
+  text = document.getElementById('text'),
+  note = document.getElementById('note');
+let pointer = null,
+  measured = '';
 const curveOf = curveChoice(form);
 
 function draw() {
   if (!pointer) return;
-  canvas.width = innerWidth * devicePixelRatio;
-  canvas.height = innerHeight * devicePixelRatio;
+  const ratio = devicePixelRatio;
+  canvas.width = innerWidth * ratio;
+  canvas.height = innerHeight * ratio;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  // Dark content would lead to long exposures while the camera controls them. The canvas starts empty, without a background the page shows through
+  const { background } = pointer;
+  text.style.color = background ? TEXT_ON_GRAY : '';
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+  }
+  const aim = pointer.position();
+  if (aim) drawAim(ctx, aim, { width: innerWidth, height: innerHeight }, background);
   pointer.drawMarks();
   requestAnimationFrame(draw);
 }
 function showProgress({ frames, needed, sides, missing, side }) {
   text.textContent = [
     missing.length ? `Move the whole camera: ${missing.join(', ')}` : 'A few more directions',
-    'Keep aiming at the center and hold still for a moment',
+    'Keep the cross on the dot in the center and hold still for a moment',
     `Camera stands now: ${pointer.state === 'ok' ? side || 'in front' : `not known, marks not detected (${pointer.state})`}   ${Object.entries(sides).map(([s, n]) => `${s} ${Math.min(n, LENS.minSide)}/${LENS.minSide}`).join('   ')}   total ${frames}/${needed}`,
   ].join('\n');
 }
 function showResult(r) {
   const at = pointer.position();
-  text.textContent =
+  measured =
     r.result === 'ok'
       ? `camera: { fov: ${r.fov.toFixed(1)}, k1: ${r.k1.toFixed(3)} }, screen: { curve: ${r.curve.toFixed(0)} }\nUncertainty ${r.sigma.toFixed(1)} degrees${at ? `\nDistance from the lens to the screen: ${(at.distance / 10).toFixed(0)} cm. Check it with a tape measure` : ''}`
-      : `${RESULTS[r.result]} Reload the page to try again.`;
+      : '';
+  text.textContent = measured || `${RESULTS[r.result]} Reload the page to try again.`;
 }
 function end(message) {
   pointer = null;
   form.hidden = false;
-  text.textContent = message;
+  text.textContent = '';
+  // Values that are measured stay on the page until the next start
+  note.textContent = measured ? `${message}\n\n${measured}` : message;
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
   form.hidden = true;
+  note.textContent = measured = '';
   try {
     pointer = createPointer({ canvas, screen: { inch: Number(form.inch.value), curve: curveOf() } });
     pointer.on('calibration', r => r.result !== 'stopped' && (r.result ? showResult(r) : showProgress(r)));

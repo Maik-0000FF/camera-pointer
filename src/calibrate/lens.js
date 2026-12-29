@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { LENS, POSE, REFERENCE_WIDTH } from '../config.js';
-import { projector, radians, skewed, viewAngle } from '../pose/geometry.js';
+import { LENS, POSE, REFERENCE_WIDTH, SOLVE } from '../config.js';
+import { NO_SKEW, projector, radians, skewed, viewAngle } from '../pose/geometry.js';
 import { minimize, pointResiduals, solvePose } from '../pose/solve.js';
-
-const NO_SKEW = [0, 0];
 
 // Focal length per image width for a horizontal field of view in degrees
 export const focalOf = fov => 0.5 / Math.tan(radians(fov) / 2);
@@ -43,13 +41,13 @@ export function calibrateLens(frames, halfWidth, bend, w, h, start) {
         fit = solvePose(residuals, { halfWidth, cam, start: pose, bend: curve, rounds: LENS.poseRounds, skew: NO_SKEW });
       if (fit) return residuals(skewed(projector(fit.pose, cam, halfWidth), cam, fit.skew));
       broken = true;
-      return pairs.flatMap(() => [LENS.maxError * 10, LENS.maxError * 10]);
+      return pairs.flatMap(() => [LENS.maxError * SOLVE.brokenError, LENS.maxError * SOLVE.brokenError]);
     });
   };
   const fit = minimize(
     errors,
     [start.fov, start.k1, bend],
-    [1, 0.01, 0.01],
+    [SOLVE.fov, SOLVE.k1, SOLVE.bend],
     free,
     LENS.rounds,
     v => (v[2] = Math.min(POSE.bendMax, Math.max(0, v[2]))),
@@ -67,10 +65,9 @@ export function calibrateLens(frames, halfWidth, bend, w, h, start) {
 }
 
 // Standard deviation of the first free value, from how strongly the deviations react to each of them
-const STEPS = [0.05, 0.001, 0.001];
 function uncertainty(errors, values, free, unknowns) {
   const at = errors(values),
-    slopes = free.map(i => errors(values.map((v, j) => (j === i ? v + STEPS[i] : v))).map((v, n) => (v - at[n]) / STEPS[i])),
+    slopes = free.map(i => errors(values.map((v, j) => (j === i ? v + SOLVE.probe[i] : v))).map((v, n) => (v - at[n]) / SOLVE.probe[i])),
     dot = (x, y) => x.reduce((sum, v, i) => sum + v * y[i], 0),
     variance = dot(at, at) / Math.max(1, at.length - unknowns),
     // What remains of the first slope when the others explain as much of it as they can

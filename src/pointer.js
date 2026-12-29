@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Maik-0000FF
 // SPDX-License-Identifier: MIT
 
-import { BRIGHTNESS, CAMERA, LENS, MM_PER_INCH, MOTION, POSE } from './config.js';
+import { BRIGHTNESS, CAMERA, LENS, MM_PER_INCH, MOTION, POSE, SECOND } from './config.js';
 import { dotOffsets, dotPlaces, dotRadius } from './calibrate/dots.js';
 import { focalOf } from './calibrate/lens.js';
 import { LensSession } from './calibrate/session.js';
@@ -11,11 +11,10 @@ import { Detector } from './detect/detector.js';
 import { aimOf } from './detect/finder.js';
 import { layoutMarks } from './detect/layout.js';
 import { drawDots, drawMarks } from './draw.js';
-import { degrees, placeOf, projector, skewed } from './pose/geometry.js';
+import { NO_SKEW, degrees, placeOf, projector, skewed } from './pose/geometry.js';
 import { Motion } from './motion.js';
 
 const EVENTS = ['state', 'ended', 'calibration', 'check'];
-const SECOND = 1000;
 // Image point that counts as the aim, as a share of the image, and the roll in rad that counts as upright
 const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
 
@@ -24,7 +23,7 @@ const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
    Option             Allowed                                        Otherwise
    canvas             a canvas that gives a 2D context               TypeError
    screen.inch        positive number, diagonal of the screen        RangeError
-   screen.curve       radius in mm of at least half the diagonal,    RangeError
+   screen.curve       radius in mm, at least smallestCurve(inch),    RangeError
                       0 for flat, null to estimate it (default 0)
    smoothing          0 (direct) to 1 (smooth)                       RangeError
    camera.fov         within LENS.fov                                RangeError
@@ -36,6 +35,8 @@ const STRAIGHT = { x: 0.5, y: 0.5, roll: 0 };
    camera.deviceId    not empty string from enumerateDevices(),      RangeError
                       without it the browser chooses
    Numbers given as text are refused as well */
+// The solver knows no stronger bend. Half the diagonal is more than half the width, whatever the shape of the screen is
+const smallestCurve = inch => (inch * MM_PER_INCH) / 2 / POSE.bendMax;
 const validSmoothing = v => Number.isFinite(v) && v >= 0 && v <= 1;
 function checked(options) {
   const { canvas } = options ?? {},
@@ -58,7 +59,7 @@ function checked(options) {
     };
   if (!canvas || typeof canvas.getContext !== 'function') throw new TypeError('camera-pointer: canvas is missing');
   need(Number.isFinite(o.inch) && o.inch > 0, 'screen.inch');
-  need(o.curve === null || o.curve === 0 || (Number.isFinite(o.curve) && o.curve >= (o.inch * MM_PER_INCH) / 2), 'screen.curve');
+  need(o.curve === null || o.curve === 0 || (Number.isFinite(o.curve) && o.curve >= smallestCurve(o.inch)), 'screen.curve');
   need(validSmoothing(o.smoothing), 'smoothing');
   need(Number.isFinite(o.fov) && o.fov > LENS.fov[0] && o.fov < LENS.fov[1], 'camera.fov');
   need(Number.isFinite(o.k1) && Math.abs(o.k1) < LENS.k1Max, 'camera.k1');
@@ -151,7 +152,12 @@ export function createPointer(options) {
   // The camera is still there but delivers nothing, for example because a switch on it covers the lens
   function onSilence() {
     last = null;
+    times = [];
+    ms = 0;
+    session?.pause();
     setState('none');
+    // Without images nothing else would tell that the calibration does not go on
+    if (session) emit('calibration', { result: null, ...session.progress });
   }
   function watchSilence() {
     clearTimeout(silence);
@@ -246,9 +252,7 @@ export function createPointer(options) {
     try {
       await camera.start(onImage, onEnd, watchSilence);
     } catch (e) {
-      clearTimeout(silence);
-      detector.end();
-      setState('off');
+      stop();
       throw e;
     }
   }
@@ -315,7 +319,7 @@ export function createPointer(options) {
       if (!last) return null;
       const { found, L } = last,
         { cam } = found,
-        project = skewed(projector(found.pose, cam, L.half.x), cam, found.skew || [0, 0]);
+        project = skewed(projector(found.pose, cam, L.half.x), cam, found.skew || NO_SKEW);
       return L.marks.map(m =>
         m.points.map(p => {
           const q = project(p.x, p.y);
