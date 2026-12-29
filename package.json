@@ -1,6 +1,6 @@
 {
   "name": "camera-pointer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Point at the screen with a camera in your hand. An ordinary webcam is enough. Runs in the browser, without dependencies.",
   "keywords": [
     "webcam",
