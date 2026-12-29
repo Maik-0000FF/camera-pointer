@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
 ### Added
 
 - `examples/calibrate.html` shows a cross where the camera points
@@ -60,6 +62,7 @@ First version.
 - TypeScript types
 - Examples: the smallest page, the calibration, and an inspector that shows everything the library measures
 
-[Unreleased]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Maik-0000FF/camera-pointer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Maik-0000FF/camera-pointer/releases/tag/v0.1.0
