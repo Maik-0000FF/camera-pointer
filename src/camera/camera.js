@@ -11,7 +11,8 @@ const stopTracks = stream => stream.getTracks().forEach(t => t.stop());
    Shared by all cameras, because the next start may come from another pointer.
    What start() would do without waiting for it          Consequence
    read the short time as the setting of the camera      the setting it had before is lost
-   fix the exposure before the setting back arrives      'fixed' is reported while the camera controls the exposure */
+   fix the exposure before the setting back arrives      'fixed' is reported while the camera controls the exposure
+   Both can still happen with a camera that takes longer than CAMERA.restoreMs, and when the next pointer starts before the old one stops */
 let releasing = null;
 
 // The camera: stream, exposure and the pixels of each new image. Nothing is stored and nothing leaves the page
@@ -33,7 +34,7 @@ export class Camera {
      camera is on but delivers no image                      may wait     camera on, onOpen was called
      stop() before start() is done                           resolves     camera off, also when a later step fails
      stop() and a new start() while the first one waits      resolves     only the camera of the new start is on
-     start() right after stop()                              resolves     as usual, it waits for CAMERA.restoreMs at most
+     start() right after stop()                              resolves     as usual, at most CAMERA.restoreMs after the last stop()
      camera unplugged or permission withdrawn, also while    resolves     camera off, onEnd once
      it starts */
   async start(onImage, onEnd = () => {}, onOpen = () => {}) {
@@ -44,7 +45,8 @@ export class Camera {
         throw Object.assign(new Error('camera-pointer: the browser gives no camera, the page needs https or localhost'), {
           name: 'NotSupportedError',
         });
-      if (releasing) await releasing;
+      // Another pointer may stop in the meantime
+      while (releasing) await releasing;
       if (!current()) return;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
