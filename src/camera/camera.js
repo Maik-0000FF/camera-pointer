@@ -92,13 +92,13 @@ export class Camera {
     }
   }
   /* Fixes the exposure, but waits for CAMERA.fixMs at most. current: false once the camera was stopped
-     The camera answers                 exposure                              stop() sets it back
+     The camera answers                 exposure                              stop() sets it back, trying for CAMERA.restoreMs at most
      in time, fixed                     'fixed'                               yes
      in time, refused or unsupported    'auto'                                no, fixExposure has done it
      too late, fixed                    'auto' at first, then 'fixed'         yes
-     too late, refused                  'auto'                                until the answer, afterwards as above
+     too late, refused                  'auto'                                until the answer, afterwards no, as above
      never                              'auto'                                yes, it may still have taken the setting
-     after stop()                       'auto'                                has done it already */
+     after stop()                       'auto', a new start is not touched    has tried it already */
   async fix(track, current) {
     let limit;
     const late = new Promise(done => (limit = setTimeout(done, CAMERA.fixMs))),

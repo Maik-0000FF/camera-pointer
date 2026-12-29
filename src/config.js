@@ -12,7 +12,7 @@ export const CAMERA = {
   exposureMs: 8, // short enough to keep fast movements sharp
   silentMs: 1000, // without a new image for so long the camera counts as frozen
   fixMs: 1000, // longest time start() waits for the camera to fix its exposure
-  restoreMs: 300, // longest time the camera stays on after stop() to get its exposure back, the next start() waits for it
+  restoreMs: 1000, // longest time the camera stays on after stop() to get its exposure back, the next start() waits for it. As long as fixMs, otherwise a slow camera is fixed but not set back
   fov: 70, // horizontal field of view of a common webcam in degrees, until it is calibrated
 };
 
