@@ -20,9 +20,12 @@ const NO_IMAGE = 'The camera delivers no image. Check its cover or privacy switc
 // Text on pointer.background, which is light gray
 export const TEXT_ON_GRAY = '#1f2937';
 
+// Width of thin lines in CSS pixels
+export const LINE = 1.5;
+
 // The cross where the camera points. gap: from the middle to the arms, size: to their ends, both in radii of the dots of the library.
-// The arms reach out of the dark surroundings of a dot. width in CSS pixels
-const AIM = { gap: 1, size: 6, width: 1.5, onContent: '#000', onBlack: '#fff' };
+// The arms reach out of the dark surroundings of a dot
+const AIM = { gap: 1, size: 6, onContent: '#000', onBlack: '#fff' };
 
 // A cross at x and y, turned by roll in degrees
 export function drawCross(ctx, { x, y, roll }, { gap, size, width, color }) {
@@ -42,10 +45,10 @@ export function drawCross(ctx, { x, y, roll }, { gap, size, width, color }) {
   ctx.restore();
 }
 // Call it before pointer.drawMarks(): above the marks and dots the cross would disturb the measurement.
-// aim: from pointer.position(), background: color below the cross, null for black
+// aim: from pointer.position(), background: light color below the cross such as pointer.background, null for black
 export function drawAim(ctx, aim, { width, height }, background) {
   const r = DOT_RADIUS * Math.min(width, height);
-  drawCross(ctx, aim, { gap: AIM.gap * r, size: AIM.size * r, width: AIM.width, color: background ? AIM.onContent : AIM.onBlack });
+  drawCross(ctx, aim, { gap: AIM.gap * r, size: AIM.size * r, width: LINE, color: background ? AIM.onContent : AIM.onBlack });
 }
 
 // Starts the pointer. As long as no image comes, the element note says so

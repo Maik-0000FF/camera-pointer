@@ -14,7 +14,8 @@ SPDX-License-Identifier: MIT
 <style>
 body { margin: 0; overflow: hidden; background: #000; color: #9aa5b4; font: 20px/1.5 system-ui, sans-serif; }
 canvas { display: block; width: 100vw; height: 100vh; }
-#text { position: fixed; left: 0; right: 0; top: 57%; text-align: center; white-space: pre-line; }
+/* Narrow enough to stay between the dots at the sides */
+#text { position: fixed; left: 14vw; right: 14vw; top: 57%; text-align: center; white-space: pre-line; }
 form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 24px; background: #15181d; border-radius: 8px; color: #b8c0ca; }
 label { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 12px; }
 input, select { width: 90px; font: inherit; }
@@ -36,6 +37,7 @@ button { width: 100%; padding: 8px; font: inherit; }
     <label>Radius in mm <input name="curve" type="number" min="500" max="5000" step="50" value="1500" required></label>
     <p>The number before the R in the data sheet, such as 1500 for 1500R. The smaller, the stronger the curve.</p>
   </div>
+  <p id="note" role="status"></p>
   <button>Start the calibration</button>
   <p><a href="privacy.html">Privacy</a></p>
 </form>
@@ -52,7 +54,8 @@ const RESULTS = {
 const canvas = document.getElementById('view'),
   ctx = canvas.getContext('2d'),
   form = document.getElementById('form'),
-  text = document.getElementById('text');
+  text = document.getElementById('text'),
+  note = document.getElementById('note');
 let pointer = null;
 const curveOf = curveChoice(form);
 
@@ -91,11 +94,13 @@ function showResult(r) {
 function end(message) {
   pointer = null;
   form.hidden = false;
-  text.textContent = message;
+  text.textContent = '';
+  note.textContent = message;
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
   form.hidden = true;
+  note.textContent = '';
   try {
     pointer = createPointer({ canvas, screen: { inch: Number(form.inch.value), curve: curveOf() } });
     pointer.on('calibration', r => r.result !== 'stopped' && (r.result ? showResult(r) : showProgress(r)));

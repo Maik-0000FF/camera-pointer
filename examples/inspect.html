@@ -87,7 +87,7 @@ input[type='range'], input[type='checkbox'] { accent-color: var(--accent); }
 </form>
 <script type="module">
 import { LENS, createPointer } from '../src/index.js';
-import { GONE, TEXT_ON_GRAY, curveChoice, drawAim, drawCross, helpFor, start } from './shared.js';
+import { GONE, LINE, TEXT_ON_GRAY, curveChoice, drawAim, drawCross, helpFor, start } from './shared.js';
 
 // Colors that the page uses as well come from its style
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -96,8 +96,9 @@ const COLOR = { ground: '#000', grid: '#17202c', axis: '#2b3a4e', ring: '#33475f
 const ON_GRAY = { grid: '#8b929c', axis: '#6b7280', ring: '#4b5563', label: TEXT_ON_GRAY, good: '#0f4423', fair: '#5c330e', bad: '#751818' };
 // Lengths on the test pattern in mm. Limits of the error for green and yellow, arrows are drawn so many times longer than the error
 const PATTERN = { grid: 50, rings: [25, 50, 100, 150], good: 0.5, fair: 1.5, magnify: 20 };
-// Sizes in CSS pixels. ring: around each dot, as a share of the shorter side, far enough not to disturb the measurement
-const DRAW = { ring: 0.05, label: 14, above: 5, cross: { gap: 7, size: 13, width: 1.5 }, line: 1.5, bold: 2.5, font: '12px ui-monospace, monospace' };
+// Sizes in CSS pixels. ring: around each dot, as a share of the shorter side, far enough not to disturb the measurement.
+// rings: their widths, on gray the colors alone are hard to tell apart
+const DRAW = { ring: 0.05, rings: { good: LINE, fair: 2.5, bad: 4 }, label: 14, above: 5, beside: 4, cross: { gap: 7, size: 13, width: LINE }, line: LINE, bold: 2.5, font: '12px ui-monospace, monospace' };
 // Share by which a displayed error follows the measured one, height per width of the sketches, margin and shortest depth shown in mm
 const FOLLOW = 0.15,
   SKETCH = { ratio: 0.9, margin: 80, depth: 700, camera: 6 };
@@ -146,12 +147,12 @@ function text(c, s, x, y, color, align = 'center') {
   c.textAlign = align;
   c.fillText(s, x, y);
 }
-// colors: COLOR or ON_GRAY
-const grade = (mm, colors) => (mm <= PATTERN.good ? colors.good : mm <= PATTERN.fair ? colors.fair : colors.bad);
+// Name of the color and of the width of the ring
+const grade = mm => (mm <= PATTERN.good ? 'good' : mm <= PATTERN.fair ? 'fair' : 'bad');
 const known = () => errors.filter(e => e.off);
 const sizeOf = off => Math.hypot(off.x, off.y);
 
-// Grid, rings and pointer below the marks, errors above them
+// Everything below the marks and dots, above them it would disturb the measurement
 function drawPattern(aim) {
   // Dark content would lead to long exposures while the camera controls them
   const { background } = pointer,
@@ -168,23 +169,25 @@ function drawPattern(aim) {
   for (const mm of PATTERN.rings) {
     const r = mm / pointer.mmPerPixel;
     circle(c, x, y, r, colors.ring);
-    text(c, `${mm} mm`, x + r * Math.SQRT1_2 + 4, y - r * Math.SQRT1_2 - 4, colors.label, 'left');
+    text(c, `${mm} mm`, x + r * Math.SQRT1_2 + DRAW.beside, y - r * Math.SQRT1_2 - DRAW.beside, colors.label, 'left');
   }
   if (aim) drawAim(c, aim, { width: w, height: h }, background);
-  pointer.drawMarks();
   const ring = Math.min(w, h) * DRAW.ring;
   for (const { x: dx, y: dy, off } of errors) {
     // Errors from before the marks were lost would mislead
     if (!off || !aim) continue;
     const size = sizeOf(off),
-      color = grade(size, colors),
+      level = grade(size),
+      color = colors[level],
       far = 1 + (size * PATTERN.magnify) / pointer.mmPerPixel / ring;
-    circle(c, dx, dy, ring, color);
+    circle(c, dx, dy, ring, color, DRAW.rings[level]);
     // Shows the direction of the error, outside of the dot
     if (size) line(c, [1, far].map(k => [dx + (off.x / size) * ring * k, dy + (off.y / size) * ring * k]), color, DRAW.bold);
     // Towards the middle, on the other side the dark surroundings of the marks may be
     text(c, `${size.toFixed(2)} mm`, dx, dy > y ? dy - ring - DRAW.above : dy + ring + DRAW.label, color);
   }
+  // Last, so that nothing covers the marks and dots
+  pointer.drawMarks();
 }
 function drawImage() {
   const { video, outlines } = pointer;
@@ -250,8 +253,8 @@ function draw() {
     ['Camera x, y, z', aim && `${signed(aim.camera.x)}, ${signed(aim.camera.y)}, ${signed(aim.camera.z)} mm`],
   ]);
   show('accuracy', [
-    ['Mean error', mean !== null && `${mean.toFixed(2)} mm`, grade(mean, COLOR)],
-    ['Largest error', most !== null && `${most.toFixed(2)} mm`, grade(most, COLOR)],
+    ['Mean error', mean !== null && `${mean.toFixed(2)} mm`, COLOR[grade(mean)]],
+    ['Largest error', most !== null && `${most.toFixed(2)} mm`, COLOR[grade(most)]],
     ['Dots measured', `${list.length} of ${errors.length}`],
     ['Field of view', `${lens.fov.toFixed(1)}°`],
     ['Distortion', lens.k1.toFixed(3)],

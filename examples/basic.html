@@ -57,6 +57,8 @@ function draw() {
 
 pointer.on('state', state => (document.title = `camera-pointer: ${state}`));
 pointer.on('ended', () => {
+  // Setting the size empties the canvas, the text is made for the dark page
+  canvas.width = innerWidth;
   box.hidden = false;
   note.textContent = GONE;
 });
