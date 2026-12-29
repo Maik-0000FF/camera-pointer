@@ -356,8 +356,12 @@ test('pointer: a start after stop() does not share the stopped one', async t => 
 });
 /* A camera with settings of its own, after the table of restoreExposure in src/camera/exposure.js.
    Settings of a camera that is off are refused, as in a browser. hangs: never answers once it is running
-   slow: ms until the old setting is back after stop(), Infinity for never. Fixing the exposure is not delayed */
-function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true, slow = 0 } = {}) {
+   slow: ms until the old setting is back after stop(), Infinity for never
+   answers: the same for each of the two settings that fix the exposure. obeys: false when it ignores the time */
+function settingsPage(
+  t,
+  { mode = 'continuous', time = 300, min = 3, hangs = false, tells = true, slow = 0, answers = 0, obeys = true } = {},
+) {
   const p = page(t),
     now = { exposureMode: mode, exposureTime: time },
     { getUserMedia } = navigator.mediaDevices;
@@ -372,7 +376,11 @@ function settingsPage(t, { mode = 'continuous', time = 300, min = 3, hangs = fal
       if (!camera.live) throw new Error('camera is off');
       if (slow && fixed && (c.exposureMode === 'continuous' || c.exposureTime === time))
         await new Promise(r => slow < Infinity && setTimeout(r, slow));
-      Object.assign(now, c);
+      if (answers && !fixed && c.exposureMode === 'manual' && c.exposureTime !== time) {
+        await new Promise(r => answers < Infinity && setTimeout(r, answers));
+        if (!camera.live) throw new Error('camera is off');
+      }
+      Object.assign(now, obeys ? c : { exposureMode: c.exposureMode });
       fixed ||= c.exposureTime === 80;
     };
     return stream;
@@ -506,6 +514,40 @@ test('exposure: a camera that does not answer is turned off all the same', async
   await wait(CAMERA.restoreMs + 50);
   assert.deepEqual(p.left, NOTHING);
 });
+/* The camera answers later than start() waits, after the table of fix() in src/camera/camera.js
+   Answer                 After start()    Later                After stop()
+   never                  auto             auto                 as before
+   too late               auto             fixed                as before
+   too late, refused      auto             auto, as before      as before
+   only after stop()      auto             stopped before it    as before */
+const LATE = 0.6 * CAMERA.fixMs; // for each of the two settings, so both together take too long
+for (const [name, given, later] of [
+  ['never', { answers: Infinity }, ['auto', 'continuous']],
+  ['too late', { answers: LATE }, ['fixed', 'manual']],
+  ['too late and refuses the time', { answers: LATE, obeys: false }, ['auto', 'continuous']],
+  ['only after stop()', { answers: LATE }, null],
+])
+  test(`exposure: the camera answers ${name}`, async t => {
+    const { p, now, wait } = settingsPage(t, given),
+      pointer = running(),
+      from = performance.now(),
+      started = pointer.start();
+    await soon(p, wait, 'permission');
+    await wait(CAMERA.fixMs);
+    await soon(p, wait, 'play');
+    await started;
+    const took = performance.now() - from;
+    assert.ok(took < 1.5 * CAMERA.fixMs, `${took} ms`);
+    assert.equal(pointer.exposure, 'auto');
+    if (later) {
+      await wait(LATE);
+      assert.deepEqual([pointer.exposure, now.exposureMode], later);
+    }
+    pointer.stop();
+    await wait(LATE);
+    assert.deepEqual([pointer.exposure, now.exposureMode], ['auto', 'continuous']);
+    assert.deepEqual(p.left, NOTHING);
+  });
 test('exposure: stopped between the two settings, the second one is left out', async () => {
   const now = { exposureMode: 'continuous', exposureTime: 300 };
   let wanted = true;

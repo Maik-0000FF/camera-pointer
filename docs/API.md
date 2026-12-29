@@ -53,7 +53,7 @@ Use one running pointer per page: the marks of a second one would be mistaken fo
 | `stats` | `fps`, `ms` per image, `inWorker`, `error` in image pixels, `curve`: how well it works at the moment. The last two are `null` while nothing is detected, `fps` and `ms` are `0` while no images come |
 | `mmPerPixel` | Length of a CSS pixel on the screen in mm |
 | `video`, `outlines` | The video of the camera and the detected marks in it, for a preview. For each mark its outer corner and the ends of both arms, as shares of the width and height. `null` while there is none |
-| `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled |
+| `exposure` | `'fixed'` or `'auto'`, how the exposure is really controlled. With a camera that is slow to answer it can become `'fixed'` only after `start()` |
 | `background`, `backgroundGray` | Darkest background that keeps an automatic exposure short, as a CSS color and as a gray value from 0 to 255. `null` when any will do |
 | `lens`, `curve`, `center` | See [Keeping values](#keeping-values) |
 
